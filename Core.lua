@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.1.0"
+NS.Version = "1.1.1"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
@@ -328,6 +328,15 @@ SlashCmdList["DUNGEONANARCHISTSCOOKBOOK"] = function(msg)
         if NS.SetAchievementsEnabled then NS.SetAchievementsEnabled(true) end
     elseif msg == "ach off" or msg == "achievements off" then
         if NS.SetAchievementsEnabled then NS.SetAchievementsEnabled(false) end
+    elseif msg == "announce" then
+        if NS.CycleAnnounceMode then NS.CycleAnnounceMode() end
+    elseif msg:match("^announce%s+(%a+)$") then
+        local m = msg:match("^announce%s+(%a+)$")
+        if NS.DB and (m == "off" or m == "party" or m == "guild" or m == "say") then
+            NS.DB.announceMode = m
+            NS.Print(string.format(NS.L("ANNOUNCE_SET"), m:upper()))
+            if NS.RefreshUI then NS.RefreshUI() end
+        end
     elseif msg == "reset" then
         if NS.ResetPositions then NS.ResetPositions() end
         NS.Print(NS.L("POS_RESET"))
