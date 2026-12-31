@@ -1,0 +1,9 @@
+package-as: DungeonAnarchistsCookbook
+
+ignore:
+  - .git
+  - .gitignore
+  - .github
+  - README.md
+  - LICENSE
+  - screenshots
