@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.1.3"
+NS.Version = "1.1.4"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
@@ -135,6 +135,9 @@ function NS.InitDB()
     end
     if db.lang == nil then
         db.lang = "en"
+    end
+    if type(db.positions) ~= "table" then
+        db.positions = {}
     end
     NS.DB = db
 end
@@ -337,6 +340,8 @@ SlashCmdList["DUNGEONANARCHISTSCOOKBOOK"] = function(msg)
             NS.Print(string.format(NS.L("ANNOUNCE_SET"), m:upper()))
             if NS.RefreshUI then NS.RefreshUI() end
         end
+    elseif msg == "resetach" then
+        if NS.ResetAchievements then NS.ResetAchievements() end
     elseif msg == "reset" then
         if NS.ResetPositions then NS.ResetPositions() end
         NS.Print(NS.L("POS_RESET"))
