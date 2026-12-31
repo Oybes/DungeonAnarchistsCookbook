@@ -1103,40 +1103,58 @@ achFrame:SetScript("OnEvent", function(self, event, ...)
         skillVal = tonumber(skillVal)
         if skillName and skillVal then
             local low = skillName:lower()
+            local isProfession = false
             if low:find("cooking") then
+                isProfession = true
                 NS.UnlockAchievement("campfire_1")
                 NS.SetAchievementProgress("cooking_50", skillVal)
                 NS.SetAchievementProgress("cooking_150", skillVal)
             elseif low:find("first aid") then
+                isProfession = true
                 NS.UnlockAchievement("firstaid_1")
                 NS.SetAchievementProgress("firstaid_150", skillVal)
             elseif low:find("fishing") then
+                isProfession = true
                 NS.UnlockAchievement("fishing_1")
                 NS.SetAchievementProgress("fishing_100", skillVal)
             elseif low:find("herbalism") then
+                isProfession = true
                 NS.UnlockAchievement("gather_herb")
             elseif low:find("mining") then
+                isProfession = true
                 NS.UnlockAchievement("gather_mine")
             elseif low:find("skinning") then
+                isProfession = true
                 NS.UnlockAchievement("gather_skin")
             elseif low:find("engineering") then
+                isProfession = true
                 NS.UnlockAchievement("craft_engineering")
             elseif low:find("alchemy") then
+                isProfession = true
                 NS.UnlockAchievement("craft_alchemy")
             elseif low:find("enchanting") then
+                isProfession = true
                 NS.UnlockAchievement("craft_enchanting")
             elseif low:find("blacksmithing") then
+                isProfession = true
                 NS.UnlockAchievement("craft_blacksmithing")
             elseif low:find("tailoring") then
+                isProfession = true
                 NS.UnlockAchievement("craft_tailoring")
             elseif low:find("leatherworking") then
+                isProfession = true
                 NS.UnlockAchievement("craft_leatherworking")
+            elseif low:find("jewelcrafting") or low:find("inscription") then
+                isProfession = true
             end
 
-            NS.SetAchievementProgress("prof_skill_75", skillVal)
-            NS.SetAchievementProgress("prof_skill_150", skillVal)
-            NS.SetAchievementProgress("prof_skill_225", skillVal)
-            NS.SetAchievementProgress("prof_skill_300", skillVal)
+            -- Only count actual Professions (ignore Weapon Skills, Defense, Riding, etc.)
+            if isProfession then
+                NS.SetAchievementProgress("prof_skill_75", skillVal)
+                NS.SetAchievementProgress("prof_skill_150", skillVal)
+                NS.SetAchievementProgress("prof_skill_225", skillVal)
+                NS.SetAchievementProgress("prof_skill_300", skillVal)
+            end
         end
     elseif event == "CHAT_MSG_LOOT" then
         local msg = select(1, ...) or ""
