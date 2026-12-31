@@ -1506,16 +1506,22 @@ local function RefreshHUD()
             for _, br in ipairs(buffReminders) do table.insert(labels, br.label) end
             if hudBuffBtn then
                 if first.spell then
-                    hudBuffBtn:SetAttribute("type", "spell")
-                    hudBuffBtn:SetAttribute("spell", first.spell)
-                    hudBuffBtn:SetAttribute("unit", first.selfTarget and "player" or nil)
-                    hudBuffBtn.castSpellName = first.spell
+                    if hudBuffBtn.castSpellName ~= first.spell or hudBuffBtn.castSelfTarget ~= (first.selfTarget == true) then
+                        hudBuffBtn:SetAttribute("type1", "spell")
+                        hudBuffBtn:SetAttribute("spell1", first.spell)
+                        hudBuffBtn:SetAttribute("unit", first.selfTarget and "player" or nil)
+                        hudBuffBtn.castSpellName = first.spell
+                        hudBuffBtn.castSelfTarget = (first.selfTarget == true)
+                    end
                     hudBuffFS:SetText("|cffffb74d! " .. NS.L("MISSING_BUFF") .. "|r |cff2ee58a" .. table.concat(labels, ", ") .. "|r")
                 else
-                    hudBuffBtn:SetAttribute("type", nil)
-                    hudBuffBtn:SetAttribute("spell", nil)
-                    hudBuffBtn:SetAttribute("unit", nil)
-                    hudBuffBtn.castSpellName = nil
+                    if hudBuffBtn.castSpellName ~= nil then
+                        hudBuffBtn:SetAttribute("type1", nil)
+                        hudBuffBtn:SetAttribute("spell1", nil)
+                        hudBuffBtn:SetAttribute("unit", nil)
+                        hudBuffBtn.castSpellName = nil
+                        hudBuffBtn.castSelfTarget = false
+                    end
                     hudBuffFS:SetText("|cffffb74d! " .. NS.L("MISSING_BUFF") .. "|r |cffffffff" .. table.concat(labels, ", ") .. "|r")
                 end
                 hudBuffBtn:ClearAllPoints()
@@ -1772,7 +1778,7 @@ local function CreateHUD()
     hudBuffBtn:SetBackdrop(FLAT_BG)
     hudBuffBtn:SetBackdropColor(0.20, 0.13, 0.04, 0.96)
     hudBuffBtn:SetBackdropBorderColor(0.95, 0.64, 0.16, 1)
-    hudBuffBtn:RegisterForClicks("LeftButtonUp")
+    hudBuffBtn:RegisterForClicks("AnyDown", "AnyUp")
 
     hudBuffFS = hudBuffBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     hudBuffFS:SetPoint("LEFT", 6, 0)
