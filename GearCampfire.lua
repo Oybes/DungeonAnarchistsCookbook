@@ -543,3 +543,85 @@ NS.GearData = {
         },
     },
 }
+
+-- ============================================================
+-- SOLO CRAWLER LOOT — OPEN-WORLD QUEST CHASE GEAR (WoW: Forever)
+-- No dungeons required! Automatically filtered by player faction & class.
+-- ============================================================
+NS.OpenWorldGear = {
+    -- Universal must-have WoW: Forever solo open-world items (all classes)
+    ALL = {
+        { min = 18, max = 26, range = "18-26", faction = "Alliance", zone = "Duskwood",       quest = "Dead Night Watch Guard (/target Night Watch Guard)", item = "The Night Watchman's Torch (Utility / Light Source)" },
+        { min = 22, max = 28, range = "22-28", faction = "Alliance", zone = "Ashenvale",      quest = "Velene Starstrike (Silverwind Refuge)",              item = "Light of Elune (10s Invulnerability Panic Button!)" },
+        { min = 23, max = 30, range = "23-30", faction = "Horde",    zone = "Mulgore",        quest = "Muln Earthfury (NW Mulgore)",                        item = "Transformative Cocoon (Top Horde Solo Utility)" },
+        { min = 22, max = 30, range = "22-30", faction = "Alliance", zone = "Stormwind",      quest = "The Attack! / Stormwind Chain",                      item = "Seal of Wrynn (Strong All-Stats Ring)" },
+        { min = 22, max = 30, range = "22-30", faction = "Horde",    zone = "Silverpine",     quest = "Arugal Must Die / Undercity Chain",                  item = "Seal of Sylvanas (Strong All-Stats Ring)" },
+        { min = 38, max = 45, range = "38-45", faction = "Both",     zone = "Badlands",       quest = "This Is Going to Be Hard (Lotwil Veriatus)",         item = "Nifty Stopwatch (+40% Run Speed Trinket!) & Mirage Mirror" },
+        { min = 43, max = 49, range = "43-49", faction = "Both",     zone = "Tanaris",        quest = "Chief Engineer Bilgewhizzle (Gadgetzan)",            item = "Mason's Fraternity Ring (Strong Mid-Game Ring)" },
+        { min = 48, max = 54, range = "48-54", faction = "Horde",    zone = "Hinterlands",    quest = "Job Opening: Guard Captain (Revantusk Village)",     item = "Rune of the Guard Captain (Pre-Raid BiS Trinket!)" },
+        { min = 48, max = 54, range = "48-54", faction = "Alliance", zone = "Hinterlands",    quest = "Aerie Peak Elite / Troll Chains",                    item = "Hinterlands Solo Trinket & Ring Upgrades" },
+        { min = 50, max = 56, range = "50-56", faction = "Both",     zone = "Un'Goro Crater", quest = "It's a Secret to Everybody (Linken's Chain)",        item = "Linken's Boomerang (Stun/Disarm Trinket) & Spirit of Aquementas" },
+        { min = 50, max = 55, range = "50-55", faction = "Both",     zone = "Class Trainer",  quest = "Level 50 Class Quest Chain",                         item = "Spec-Tailored Level 50 Class Quest Reward (High Priority!)" },
+        { min = 55, max = 60, range = "55-60", faction = "Both",     zone = "Mount Hyjal",    quest = "Sebelia (Mount Hyjal — WoW: Forever)",               item = "Hyjal Postal Clasp & Satchel (Endgame Solo Utility/Bag!)" },
+        { min = 56, max = 60, range = "56-60", faction = "Both",     zone = "E. Plaguelands", quest = "In Dreams (Tirion Fordring Chain)",                  item = "Mark of Fordring (Melee BiS Neck) / Fordring's Seal (Healer Ring)" },
+        { min = 56, max = 60, range = "56-60", faction = "Both",     zone = "E. Plaguelands", quest = "The Battle of Darrowshire",                          item = "Darrowspike (Caster) / Legplates of the Chromatic Defier" },
+    },
+
+    -- Class-specific open-world solo quest & crafted chase upgrades
+    WARLOCK = {
+        { min = 5,  max = 15, range = "5-15",  faction = "Both",     zone = "AH / Enchanting", quest = "Crafted / Auction House (Huge Solo Power Spike)",   item = "Lesser Magic Wand (Lvl 5) -> Greater Magic Wand (Lvl 13)" },
+        { min = 16, max = 24, range = "16-24", faction = "Alliance", zone = "Westfall",        quest = "The People's Militia / Defias Chain",               item = "Staff of Westfall / Westfall Caster Cloth" },
+        { min = 16, max = 24, range = "16-24", faction = "Horde",    zone = "The Barrens",     quest = "Crossroads / Stolen Silver / Centaur Chains",       item = "Barrens Caster Staff & Spirit/Int Cloth" },
+        { min = 26, max = 33, range = "26-33", faction = "Alliance", zone = "Duskwood",        quest = "The Legend of Stalvan (Darkshire)",                 item = "Ring of Precision / Duskwood Shadow Gear" },
+        { min = 33, max = 40, range = "33-40", faction = "Both",     zone = "Ratchet / Barrens", quest = "The Binding / Warlock Class Chain (Strahad)",     item = "Orb of Dar'Orahil / Enchanted Gold Bloodrobe (Lvl 35)" },
+    },
+    MAGE = {
+        { min = 5,  max = 15, range = "5-15",  faction = "Both",     zone = "AH / Enchanting", quest = "Crafted / Auction House (Huge Solo Power Spike)",   item = "Lesser Magic Wand (Lvl 5) -> Greater Magic Wand (Lvl 13)" },
+        { min = 10, max = 16, range = "10-16", faction = "Both",     zone = "Capital City",    quest = "Level 10 Mage Class Quest",                         item = "Arcane Orb (Early Off-Hand)" },
+        { min = 26, max = 32, range = "26-32", faction = "Both",     zone = "Capital City",    quest = "High Sorcerer Andromath / Speak with Deino",        item = "Astral Knot Robe / Nether-lace Robe" },
+        { min = 30, max = 36, range = "30-36", faction = "Both",     zone = "Dustwallow Marsh", quest = "Journey to the Marsh (Tabetha)",                   item = "Icefury Wand / Nether Force Wand / Ragefire Wand" },
+        { min = 35, max = 42, range = "35-42", faction = "Both",     zone = "Dustwallow Marsh", quest = "Return to the Marsh (Tabetha)",                    item = "Celestial Orb (BiS Mid-Game Off-Hand!)" },
+    },
+    PRIEST = {
+        { min = 5,  max = 15, range = "5-15",  faction = "Both",     zone = "AH / Enchanting", quest = "Crafted / Auction House (#1 Priest Solo Upgrade!)", item = "Lesser Magic Wand (Lvl 5) -> Greater Magic Wand (Lvl 13)" },
+        { min = 18, max = 26, range = "18-26", faction = "Alliance", zone = "Ashenvale",       quest = "Raene's Cleansing / Bathran's Hair",                item = "Dartol's Rod / Spirit & Spell Power Cloth" },
+        { min = 25, max = 32, range = "25-32", faction = "Both",     zone = "Hillsbrad / Duskwood", quest = "Solo Zone Chains (Spirit + Wand Upgrades)",    item = "Gravestone Scepter / High-Spirit Staff" },
+        { min = 40, max = 48, range = "40-48", faction = "Both",     zone = "Tanaris / Feralas", quest = "Wastewander / Gordunni Chains",                   item = "Shadow Spell Power & Spirit Cloth Upgrades" },
+    },
+    DRUID = {
+        { min = 14, max = 22, range = "14-22", faction = "Alliance", zone = "Darkshore / Westfall", quest = "Tower of Althalaxx / Defias Chain",            item = "High-Agility / Spirit Leather & 2H Staff" },
+        { min = 14, max = 22, range = "14-22", faction = "Horde",    zone = "The Barrens",     quest = "Serena Bloodfeather / Echeyakee",                   item = "Crescent Staff / Agility Leather Upgrades" },
+        { min = 26, max = 34, range = "26-34", faction = "Both",     zone = "Thousand Needles", quest = "Test of Endurance / Shimmering Flats",             item = "Feral AP / Agility Leather & Balance Spirit Gear" },
+        { min = 40, max = 48, range = "40-48", faction = "Both",     zone = "Feralas / Tanaris", quest = "The High Wilderness / Screecher Spirits",         item = "Feral Combat Mace/Staff & Idol Upgrades" },
+    },
+    HUNTER = {
+        { min = 12, max = 20, range = "12-20", faction = "Alliance", zone = "Loch Modan / Darkshore", quest = "Bingles / Crocolisk Hunting",                item = "Early High-DPS Bow/Gun + Agility Leather" },
+        { min = 12, max = 20, range = "12-20", faction = "Horde",    zone = "The Barrens",     quest = "Echeyakee / Harpy Raiders",                         item = "Raptor Hunter's Bow / Agility Leather" },
+        { min = 28, max = 36, range = "28-36", faction = "Both",     zone = "Stranglethorn",   quest = "Hemet Nesingwary (Tiger/Panther/Raptor Mastery)",   item = "Green Hills / Nesingwary Agility Gear" },
+        { min = 38, max = 45, range = "38-45", faction = "Both",     zone = "Stranglethorn",   quest = "Big Game Hunter (King Bangalash)",                  item = "Master Hunter's Bow / Master Hunter's Rifle (Huge Solo Upgrade!)" },
+    },
+    PALADIN = {
+        { min = 20, max = 28, range = "20-28", faction = "Alliance", zone = "Stormwind",       quest = "The Test of Righteousness (Class Quest)",           item = "Verigan's Fist (Massive 2H Mace — Carries to Lvl 32+!)" },
+        { min = 20, max = 28, range = "20-28", faction = "Horde",    zone = "Tirisfal / Undercity", quest = "Paladin Class Weapon Quest",                   item = "Wolfsbane (Massive Horde Paladin 2H Weapon!)" },
+        { min = 28, max = 35, range = "28-35", faction = "Alliance", zone = "Duskwood",        quest = "Mor'Ladim (Solo/Duo Chain)",                        item = "Archeus (Strong 2H Sword Upgrade)" },
+        { min = 40, max = 48, range = "40-48", faction = "Both",     zone = "Badlands / Tanaris", quest = "Plate Unlock at Lvl 40 + Zone Chains",           item = "Strength / Stamina Plate & Slow 2H Weapon" },
+    },
+    ROGUE = {
+        { min = 14, max = 22, range = "14-22", faction = "Alliance", zone = "Westfall",        quest = "The People's Militia / Klaven's Tower",             item = "Slow Main-Hand Sword/Mace + Fast Off-Hand" },
+        { min = 14, max = 22, range = "14-22", faction = "Horde",    zone = "The Barrens",     quest = "Mission: Possible But Not Probable / Barrens",      item = "Wingblade (Fast Sword) & Agility Leather" },
+        { min = 28, max = 36, range = "28-36", faction = "Both",     zone = "STV / Shimmering Flats", quest = "Nesingwary Safari / Shimmering Flats",       item = "High-Damage Slow MH Sword & Agility Leather" },
+        { min = 45, max = 54, range = "45-54", faction = "Both",     zone = "Desolace / Tanaris", quest = "Solo Sword/Dagger Quest Chains",                 item = "Thrash Blade (Extra-Swing Proc Sword!)" },
+    },
+    SHAMAN = {
+        { min = 15, max = 24, range = "15-24", faction = "Horde",    zone = "The Barrens",     quest = "Call of Water / Barrens Elite Chains",              item = "Crescent Staff / Slow 2H Mace for Windfury" },
+        { min = 15, max = 24, range = "15-24", faction = "Alliance", zone = "Wetlands / Loch Modan", quest = "Call of Water / Wetlands Chains",             item = "Slow 2H Mace/Axe & Intellect/Spirit Mail" },
+        { min = 30, max = 38, range = "30-38", faction = "Both",     zone = "STV / Arathi",    quest = "Call of Air / Nesingwary Chains",                   item = "Slow 2H Weapon (Enhancement) / Spell Crit Staff (Ele)" },
+        { min = 40, max = 50, range = "40-50", faction = "Both",     zone = "Tanaris / Hinterlands", quest = "Mail Armor Unlock at Lvl 40 + Zone Quests",   item = "Mail Strength/Agility (Enh) or Int/Spell Power (Ele)" },
+    },
+    WARRIOR = {
+        { min = 16, max = 24, range = "16-24", faction = "Alliance", zone = "Westfall / Loch Modan", quest = "The People's Militia / Mercenaries",          item = "High-DPS 2H Sword/Axe & Stamina/Str Mail" },
+        { min = 16, max = 24, range = "16-24", faction = "Horde",    zone = "The Barrens",     quest = "Weapons of Choice / Barrens Chains",                item = "Cauldron Stirrer / Heavy 2H Axe" },
+        { min = 28, max = 34, range = "28-34", faction = "Alliance", zone = "Duskwood",        quest = "Mor'Ladim (Darkshire)",                             item = "Archeus (Great 2H Sword before Whirlwind Axe)" },
+        { min = 30, max = 42, range = "30-42", faction = "Both",     zone = "Barrens / Arathi", quest = "Cyclonian (Warrior Level 30 Class Quest!)",        item = "Whirlwind Axe / Sword / Mace (THE Iconic Solo Carry Weapon!)" },
+    },
+}
