@@ -1184,6 +1184,14 @@ function NS.UpdateAchievementEvents()
     end
 end
 
+function NS.ResetAchievements()
+    if not NS.DB then return end
+    NS.DB.achProgress = {}
+    NS.DB.achUnlocked = {}
+    NS.Print(NS.L("ACH_RESET_MSG"))
+    if NS.RefreshUI then NS.RefreshUI() end
+end
+
 function NS.SetAchievementsEnabled(enabled)
     if not NS.DB then return end
     NS.DB.enableAchievements = enabled and true or false
