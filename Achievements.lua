@@ -785,6 +785,9 @@ function NS.InitAchievementsDB()
     if NS.DB.achCategory == nil then
         NS.DB.achCategory = "Alle"
     end
+    if NS.DB.announceMode == nil then
+        NS.DB.announceMode = "off" -- "off", "party", "guild", "say"
+    end
     if type(NS.DB.achProgress) ~= "table" then
         NS.DB.achProgress = {}
     end
@@ -817,6 +820,57 @@ function NS.GetAchievementCounts()
     return unlocked, #NS.Achievements
 end
 
+function NS.AnnounceAchievementToChat(ach)
+    if not ach or not NS.DB then return end
+    local mode = NS.DB.announceMode or "off"
+    if mode == "off" then return end
+
+    local channel = nil
+    if mode == "party" then
+        if IsInRaid and IsInRaid() then
+            channel = "RAID"
+        elseif IsInGroup and IsInGroup() then
+            channel = "PARTY"
+        end
+    elseif mode == "guild" then
+        if IsInGuild and IsInGuild() then
+            channel = "GUILD"
+        end
+    elseif mode == "say" then
+        channel = "SAY"
+    end
+
+    if not channel then return end
+
+    -- Plain text only (WoW rejects |c color escapes in SendChatMessage)
+    local msg = string.format("[Cookbook] NEW ACHIEVEMENT: [%s] — \"%s\" (Reward: %s)", ach.name or "", ach.aiText or "", ach.reward or "")
+    if #msg > 250 then
+        msg = msg:sub(1, 247) .. "..."
+    end
+
+    if C_ChatInfo and C_ChatInfo.SendChatMessage then
+        pcall(C_ChatInfo.SendChatMessage, msg, channel)
+    elseif SendChatMessage then
+        pcall(SendChatMessage, msg, channel)
+    end
+end
+
+function NS.CycleAnnounceMode()
+    if not NS.DB then return end
+    local order = { "off", "party", "guild", "say" }
+    local cur = NS.DB.announceMode or "off"
+    local nextMode = "off"
+    for i, m in ipairs(order) do
+        if m == cur then
+            nextMode = order[(i % #order) + 1]
+            break
+        end
+    end
+    NS.DB.announceMode = nextMode
+    NS.Print(string.format(NS.L("ANNOUNCE_SET"), nextMode:upper()))
+    if NS.RefreshUI then NS.RefreshUI() end
+end
+
 function NS.UnlockAchievement(id)
     if not NS.IsAchievementsEnabled() then return end
     local ach = NS.AchievementById[id]
@@ -827,6 +881,7 @@ function NS.UnlockAchievement(id)
     NS.DB.achUnlocked[id] = date("%Y-%m-%d %H:%M")
 
     NS.Print(string.format("|cffffd100NEW ACHIEVEMENT!|r |cffff8c00[%s]|r — %s |cffaaaaaa(Reward: %s)|r", ach.name, ach.aiText, ach.reward))
+    NS.AnnounceAchievementToChat(ach)
     if NS.ShowAchievementPopup then
         NS.ShowAchievementPopup(ach)
     end
