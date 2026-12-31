@@ -1350,20 +1350,20 @@ local function CreateHUD()
     hudSlots[3] = MakeSlot(36, 122, -37)
     hudSlots[4] = MakeSlot(36, 164, -37)
 
-    -- Aligned cleanly on the bottom bar: Spell name (left) + TRYK NU status (right-aligned)
+    -- PRESS NOW centered directly under the big Slot 1 icon; Spell Name + Hint aligned under upcoming icons
+    hudPhaseFS = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    hudPhaseFS:SetPoint("TOP", hudSlots[1].frame, "BOTTOM", 0, -4)
+    hudPhaseFS:SetWidth(66)
+    hudPhaseFS:SetJustifyH("CENTER")
+
     hudMainNameFS = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    hudMainNameFS:SetPoint("TOPLEFT", 12, -83)
-    hudMainNameFS:SetWidth(142)
+    hudMainNameFS:SetPoint("TOPLEFT", 80, -80)
+    hudMainNameFS:SetWidth(144)
     hudMainNameFS:SetJustifyH("LEFT")
 
-    hudPhaseFS = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    hudPhaseFS:SetPoint("TOPRIGHT", -12, -84)
-    hudPhaseFS:SetWidth(76)
-    hudPhaseFS:SetJustifyH("RIGHT")
-
     hudMainHintFS = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    hudMainHintFS:SetPoint("TOPLEFT", 12, -97)
-    hudMainHintFS:SetWidth(208)
+    hudMainHintFS:SetPoint("TOPLEFT", 80, -95)
+    hudMainHintFS:SetWidth(144)
     hudMainHintFS:SetJustifyH("LEFT")
 
     -- Missing Unlocked Spells Warning Strip
