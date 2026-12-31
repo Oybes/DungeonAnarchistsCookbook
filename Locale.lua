@@ -34,6 +34,10 @@ NS.Locales = {
         UNSPENT_TALENTS    = "System AI: %d unspent Talent Pt(s)! (N)",
         GEAR_CAMP_REC_HDR  = "Safe Room Campfire Setup (Recommended Professions):",
         GEAR_DUNGEONS_HDR  = "Sponsor Loot Boxes — Dungeon Chase Gear:",
+        GEAR_SOLO_HDR      = "Solo Crawler Loot — Open-World Quest Gear:",
+        GEAR_SOLO_TIP      = "Don't vendor 'This Item Begins a Quest' drops — System AI says they hide big XP & unique loot!",
+        GEAR_MODE_DUNGEON  = "Dungeons",
+        GEAR_MODE_SOLO     = "Solo / Open-World",
         GEAR_CAMP_REF_HDR  = "Safe Room Buff Menu (WoW: Forever Campfires):",
         HUD_LABEL          = "HUD:",
 
@@ -158,6 +162,10 @@ NS.Locales = {
         UNSPENT_TALENTS    = "System AI: %d ubrugt(e) Talent Point(s)! (N)",
         GEAR_CAMP_REC_HDR  = "Safe Room Campfire-Setup (Anbefalede Professions):",
         GEAR_DUNGEONS_HDR  = "Sponsor Loot Boxes — Dungeon Chase Gear:",
+        GEAR_SOLO_HDR      = "Solo Crawler Loot — Open-World Quest Gear:",
+        GEAR_SOLO_TIP      = "Saelg aldrig 'This Item Begins a Quest'-drops — System AI siger de gemmer paa stor XP & unikt loot!",
+        GEAR_MODE_DUNGEON  = "Dungeons",
+        GEAR_MODE_SOLO     = "Solo / Open-World",
         GEAR_CAMP_REF_HDR  = "Safe Room Buff-Menu (WoW: Forever Campfires):",
         HUD_LABEL          = "HUD:",
 
