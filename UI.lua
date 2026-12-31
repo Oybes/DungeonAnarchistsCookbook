@@ -48,6 +48,25 @@ local function ClearDynamicWidgets()
     wipe(dynamicWidgets)
 end
 
+local function SaveFramePos(key, frame)
+    if not NS.DB or not frame then return end
+    if type(NS.DB.positions) ~= "table" then NS.DB.positions = {} end
+    local point, _, relPoint, x, y = frame:GetPoint(1)
+    if point and x and y then
+        NS.DB.positions[key] = { point = point, relPoint = relPoint or point, x = x, y = y }
+    end
+end
+
+local function RestoreFramePos(key, frame, defPoint, defRelFrame, defRelPoint, defX, defY)
+    frame:ClearAllPoints()
+    local saved = NS.DB and NS.DB.positions and NS.DB.positions[key]
+    if saved and saved.point and saved.x and saved.y then
+        frame:SetPoint(saved.point, UIParent, saved.relPoint or saved.point, saved.x, saved.y)
+    else
+        frame:SetPoint(defPoint, defRelFrame or UIParent, defRelPoint or defPoint, defX or 0, defY or 0)
+    end
+end
+
 local function TrackWidget(w)
     table.insert(dynamicWidgets, w)
     return w
@@ -738,13 +757,35 @@ local function RenderAchievementsTab(parent, width)
     local aLabel = (aMode == "party" and NS.L("ANNOUNCE_PARTY"))
         or (aMode == "guild" and NS.L("ANNOUNCE_GUILD"))
         or NS.L("ANNOUNCE_OFF")
-    local annBtn = CreatePillButton(topCard, aLabel, 136, 20, function()
+    local annBtn = CreatePillButton(topCard, aLabel, 130, 20, function()
         if NS.CycleAnnounceMode then NS.CycleAnnounceMode() end
     end)
-    annBtn:SetPoint("RIGHT", testAchBtn, "LEFT", -6, 0)
+    annBtn:SetPoint("RIGHT", testAchBtn, "LEFT", -5, 0)
     if aMode ~= "off" then
         SetPillActive(annBtn, true, 0.15, 0.68, 0.98)
     end
+
+    local resetArmed = false
+    local resetAchBtn = CreatePillButton(topCard, NS.L("RESET_ACH"), 82, 20, function(self)
+        if not resetArmed then
+            resetArmed = true
+            self.label:SetText("|cffff5252" .. NS.L("RESET_ACH_CONFIRM") .. "|r")
+            SetPillActive(self, true, 0.85, 0.20, 0.20)
+            C_Timer.After(4.0, function()
+                if resetArmed then
+                    resetArmed = false
+                    if self and self.label then
+                        self.label:SetText(NS.L("RESET_ACH"))
+                        SetPillActive(self, false)
+                    end
+                end
+            end)
+        else
+            resetArmed = false
+            if NS.ResetAchievements then NS.ResetAchievements() end
+        end
+    end)
+    resetAchBtn:SetPoint("RIGHT", annBtn, "LEFT", -5, 0)
 
     y = y - 64
 
@@ -1210,7 +1251,7 @@ NS.RefreshHUD = RefreshHUD
 local function CreateHUD()
     hudFrame = CreateFrame("Frame", "DungeonAnarchistsCookbookHUD", UIParent, "BackdropTemplate")
     hudFrame:SetSize(232, 114)
-    hudFrame:SetPoint("RIGHT", UIParent, "RIGHT", -30, 60)
+    RestoreFramePos("hud", hudFrame, "RIGHT", UIParent, "RIGHT", -30, 60)
     hudFrame:SetBackdrop(FLAT_BG)
     hudFrame:SetBackdropColor(0.04, 0.035, 0.05, 0.90)
     hudFrame:SetBackdropBorderColor(COL.gold[1] * 0.65, COL.gold[2] * 0.65, COL.gold[3] * 0.65, 0.95)
@@ -1220,7 +1261,10 @@ local function CreateHUD()
     hudFrame:RegisterForDrag("LeftButton")
     hudFrame:SetClampedToScreen(true)
     hudFrame:SetScript("OnDragStart", hudFrame.StartMoving)
-    hudFrame:SetScript("OnDragStop", hudFrame.StopMovingOrSizing)
+    hudFrame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        SaveFramePos("hud", self)
+    end)
     hudFrame:SetScript("OnMouseWheel", function(self, delta)
         if IsControlKeyDown and IsControlKeyDown() then
             local cur = (NS.DB and NS.DB.hudScale) or 1.0
@@ -1376,7 +1420,7 @@ end
 local function CreateAlertBanner()
     alertFrame = CreateFrame("Frame", "DungeonAnarchistsCookbookAlert", UIParent, "BackdropTemplate")
     alertFrame:SetSize(480, 130)
-    alertFrame:SetPoint("TOP", UIParent, "TOP", 0, -90)
+    RestoreFramePos("alert", alertFrame, "TOP", UIParent, "TOP", 0, -90)
     alertFrame:SetFrameStrata("DIALOG")
     alertFrame:SetBackdrop(TOME_BG)
     alertFrame:SetBackdropColor(0.08, 0.055, 0.04, 0.97)
@@ -1384,7 +1428,10 @@ local function CreateAlertBanner()
     alertFrame:EnableMouse(true)
     alertFrame:RegisterForDrag("LeftButton")
     alertFrame:SetScript("OnDragStart", alertFrame.StartMoving)
-    alertFrame:SetScript("OnDragStop", alertFrame.StopMovingOrSizing)
+    alertFrame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        SaveFramePos("alert", self)
+    end)
 
     -- Crimson/Gold glow top strip
     local glow = alertFrame:CreateTexture(nil, "BACKGROUND")
@@ -1496,7 +1543,7 @@ end
 local function CreateMinimapButton()
     minimapBtn = CreateFrame("Button", "DungeonAnarchistsCookbookMinimapBtn", UIParent)
     minimapBtn:SetSize(34, 34)
-    minimapBtn:SetPoint("TOPRIGHT", Minimap or UIParent, "BOTTOMLEFT", -8, 10)
+    RestoreFramePos("minimap", minimapBtn, "TOPRIGHT", Minimap or UIParent, "BOTTOMLEFT", -8, 10)
     minimapBtn:SetFrameStrata("MEDIUM")
     minimapBtn:SetMovable(true)
     minimapBtn:EnableMouse(true)
@@ -1504,7 +1551,10 @@ local function CreateMinimapButton()
     minimapBtn:RegisterForDrag("LeftButton")
     minimapBtn:SetClampedToScreen(true)
     minimapBtn:SetScript("OnDragStart", minimapBtn.StartMoving)
-    minimapBtn:SetScript("OnDragStop", minimapBtn.StopMovingOrSizing)
+    minimapBtn:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        SaveFramePos("minimap", self)
+    end)
 
     local bg = minimapBtn:CreateTexture(nil, "BACKGROUND")
     bg:SetSize(22, 22)
@@ -1682,7 +1732,7 @@ function NS.BuildUI()
 
     mainFrame = CreateFrame("Frame", "DungeonAnarchistsCookbookFrame", UIParent, "BackdropTemplate")
     mainFrame:SetSize(610, 560)
-    mainFrame:SetPoint("CENTER")
+    RestoreFramePos("main", mainFrame, "CENTER", UIParent, "CENTER", 0, 0)
     mainFrame:SetFrameStrata("HIGH")
     mainFrame:SetBackdrop(TOME_BG)
     mainFrame:SetBackdropColor(COL.bg[1], COL.bg[2], COL.bg[3], COL.bg[4])
@@ -1691,7 +1741,10 @@ function NS.BuildUI()
     mainFrame:RegisterForDrag("LeftButton")
     mainFrame:SetClampedToScreen(true)
     mainFrame:SetScript("OnDragStart", mainFrame.StartMoving)
-    mainFrame:SetScript("OnDragStop", mainFrame.StopMovingOrSizing)
+    mainFrame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        SaveFramePos("main", self)
+    end)
     tinsert(UISpecialFrames, "DungeonAnarchistsCookbookFrame")
 
     -- Header Banner Background
@@ -2087,6 +2140,7 @@ function NS.ToggleHUD()
 end
 
 function NS.ResetPositions()
+    if NS.DB then NS.DB.positions = {} end
     if mainFrame then
         mainFrame:ClearAllPoints()
         mainFrame:SetPoint("CENTER")
@@ -2094,6 +2148,10 @@ function NS.ResetPositions()
     if hudFrame then
         hudFrame:ClearAllPoints()
         hudFrame:SetPoint("RIGHT", UIParent, "RIGHT", -30, 60)
+    end
+    if alertFrame then
+        alertFrame:ClearAllPoints()
+        alertFrame:SetPoint("TOP", UIParent, "TOP", 0, -90)
     end
     if minimapBtn then
         minimapBtn:ClearAllPoints()
