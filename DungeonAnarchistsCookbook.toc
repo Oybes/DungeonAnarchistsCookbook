@@ -2,11 +2,12 @@
 ## Title: |cffff8c00Dungeon Anarchist's Cookbook|r
 ## Notes: |cffd4a24c25th Edition|r — WoW: Forever Crawler Field Guide. Auto class detection, live rotation flow HUD, talent export strings, level milestones & optional DCC System AI Achievements.
 ## Author: Crawler Edition
-## Version: 1.4.6
+## Version: 1.5.0
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## X-Category: Combat
 ## X-License: MIT
 ## X-Curse-Project-ID: 1923338
+## SavedVariables: DungeonAnarchistsCookbookGlobalDB
 ## SavedVariablesPerCharacter: DungeonAnarchistsCookbookDB
 
 Locale.lua
@@ -14,6 +15,7 @@ Data.lua
 TalentPaths.lua
 GearCampfire.lua
 Core.lua
+CrawlerRegistry.lua
 Achievements.lua
 RotationEngine.lua
 UI.lua
