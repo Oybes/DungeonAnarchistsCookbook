@@ -560,6 +560,8 @@ function NS.EvaluateRotationFlow(variant, secIdx)
         end
     end
 
+    local playerLevel = (UnitLevel and UnitLevel("player")) or 1
+
     local function ProcessSteps(steps, phaseTag)
         if not steps then return end
         for _, st in ipairs(steps) do
@@ -567,9 +569,19 @@ function NS.EvaluateRotationFlow(variant, secIdx)
             if name and name ~= "" then
                 local low = name:lower()
                 if not seenSpell[low] and NS.IsAbilityKnown(st.id, name) then
-                    -- Skip summon pet if pet already exists
                     local skip = false
-                    if low:find("^summon ") and UnitExists("pet") and not UnitIsDead("pet") then
+                    local hintLow = (st.hint or ""):lower()
+                    -- Skip level-gated spells outside their level range (e.g. "Up until lvl 20", "if level 25 or above")
+                    local untilLvl = tonumber(hintLow:match("until%s+l[ve]*l%s*(%d+)"))
+                    if untilLvl and playerLevel >= untilLvl then
+                        skip = true
+                    end
+                    local minHintLvl = tonumber(hintLow:match("level%s*(%d+)%s+or%s+above"))
+                    if minHintLvl and playerLevel < minHintLvl then
+                        skip = true
+                    end
+                    -- Skip summon pet if pet already exists
+                    if not skip and low:find("^summon ") and UnitExists("pet") and not UnitIsDead("pet") then
                         skip = true
                     end
                     -- Skip active player self-buff/form
