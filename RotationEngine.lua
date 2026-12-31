@@ -195,34 +195,49 @@ local SPELL_MIN_LEVEL = {
     ["bloodthirst"] = 40, ["shield slam"] = 40, ["recklessness"] = 50,
 }
 
--- Spells that apply a debuff to the target (skip if already active with >2.5s left)
+-- Spells that apply a debuff to the target with approximate duration in seconds
+-- (Used both with UnitDebuff AND as a secret-value-proof client cast tracker in WoW 1.60.1!)
 local TARGET_DEBUFF_SPELLS = {
-    ["corruption"] = true, ["bane of agony"] = true, ["curse of agony"] = true,
-    ["immolate"] = true, ["curse of elements"] = true, ["curse of the elements"] = true,
-    ["curse of shadow"] = true, ["curse of recklessness"] = true, ["curse of weakness"] = true,
-    ["siphon life"] = true, ["unstable affliction"] = true, ["haunt"] = true,
-    ["moonfire"] = true, ["insect swarm"] = true, ["faerie fire"] = true,
-    ["rake"] = true, ["rip"] = true, ["lacerate"] = true,
-    ["serpent sting"] = true, ["hunter's mark"] = true, ["viper sting"] = true,
-    ["shadow word: pain"] = true, ["vampiric touch"] = true, ["vampiric embrace"] = true,
-    ["devouring plague"] = true, ["holy fire"] = true,
-    ["rend"] = true, ["sunder armor"] = true, ["thunder clap"] = true, ["demoralizing shout"] = true,
-    ["rupture"] = true, ["garrote"] = true, ["hemorrhage"] = true,
-    ["flame shock"] = true,
+    ["corruption"] = 18, ["bane of agony"] = 24, ["curse of agony"] = 24,
+    ["immolate"] = 15, ["curse of elements"] = 60, ["curse of the elements"] = 60,
+    ["curse of shadow"] = 60, ["curse of recklessness"] = 60, ["curse of weakness"] = 60,
+    ["siphon life"] = 30, ["unstable affliction"] = 18, ["haunt"] = 12,
+    ["moonfire"] = 12, ["insect swarm"] = 12, ["faerie fire"] = 40,
+    ["rake"] = 9, ["rip"] = 12, ["lacerate"] = 15,
+    ["serpent sting"] = 15, ["hunter's mark"] = 60, ["viper sting"] = 8,
+    ["shadow word: pain"] = 18, ["vampiric touch"] = 15, ["vampiric embrace"] = 60,
+    ["devouring plague"] = 24, ["holy fire"] = 10,
+    ["rend"] = 15, ["sunder armor"] = 30, ["thunder clap"] = 10, ["demoralizing shout"] = 30,
+    ["rupture"] = 16, ["garrote"] = 18, ["hemorrhage"] = 15,
+    ["flame shock"] = 12,
 }
 
--- Self-buff / stance / form spells (skip if already active on player)
+-- Self-buff / stance / form spells with approximate duration in seconds
 local PLAYER_BUFF_SPELLS = {
-    ["moonkin form"] = true, ["cat form"] = true, ["bear form"] = true, ["dire bear form"] = true,
-    ["shadowform"] = true, ["battle shout"] = true, ["lightning shield"] = true,
-    ["water shield"] = true, ["slice and dice"] = true, ["thorns"] = true,
-    ["seal of righteousness"] = true, ["seal of command"] = true, ["seal of wisdom"] = true,
-    ["seal of light"] = true, ["seal of blood"] = true, ["seal of vengeance"] = true,
-    ["righteous fury"] = true, ["inner fire"] = true, ["frost armor"] = true,
-    ["ice armor"] = true, ["mage armor"] = true, ["molten armor"] = true,
-    ["demon armor"] = true, ["fel armor"] = true, ["aspect of the hawk"] = true,
-    ["aspect of the monkey"] = true, ["aspect of the viper"] = true,
+    ["moonkin form"] = 3600, ["cat form"] = 3600, ["bear form"] = 3600, ["dire bear form"] = 3600,
+    ["shadowform"] = 3600, ["battle shout"] = 120, ["lightning shield"] = 600,
+    ["water shield"] = 600, ["slice and dice"] = 15, ["thorns"] = 600,
+    ["seal of righteousness"] = 30, ["seal of command"] = 30, ["seal of wisdom"] = 30,
+    ["seal of light"] = 30, ["seal of blood"] = 30, ["seal of vengeance"] = 30,
+    ["righteous fury"] = 1800, ["inner fire"] = 600, ["frost armor"] = 1800,
+    ["ice armor"] = 1800, ["mage armor"] = 1800, ["molten armor"] = 1800,
+    ["demon armor"] = 1800, ["fel armor"] = 1800, ["aspect of the hawk"] = 3600,
+    ["aspect of the monkey"] = 3600, ["aspect of the viper"] = 3600,
 }
+
+-- Client-side cast state (100% immune to WoW 1.60.1 secret aura/GUID values!)
+local targetSessionId = 1
+local targetDebuffExpires = {}   -- [spellLower] = GetTime() + dur (for current target)
+local targetOpenerCast = {}      -- [spellLower] = true (already cast in opener on current target)
+local playerBuffExpires = {}     -- [spellLower] = GetTime() + dur
+local lastCastSpell = nil
+local lastCastTime = 0
+
+local function ResetTargetTracking()
+    targetSessionId = targetSessionId + 1
+    wipe(targetDebuffExpires)
+    wipe(targetOpenerCast)
+end
 
 -- Refresh cached spellbook lookup (supports both modern C_SpellBook 11.x/1.60.1 and legacy Classic)
 function NS.RefreshKnownSpells()
@@ -369,12 +384,21 @@ function NS.IsAbilityUsable(spellId, spellName)
 end
 
 -- Check if target has player's debuff active with > threshold seconds left
+-- Checks BOTH client-side cast tracker (secret-safe) AND Blizzard aura API
 local function TargetHasMyDebuff(spellName, threshold)
-    if not UnitExists("target") or UnitIsDead("target") then return false end
     threshold = threshold or 2.5
     local low = spellName:lower()
     local now = GetTime()
 
+    -- 1. Client-side cast tracker (works even when WoW 1.60.1 hides combat auras as secret values)
+    local expLocal = targetDebuffExpires[low]
+    if expLocal and (expLocal - now) > threshold then
+        return true
+    end
+
+    if not UnitExists("target") or UnitIsDead("target") then return false end
+
+    -- 2. Live Aura API check (when not secret)
     for i = 1, 40 do
         local ok, name, expTime, source = pcall(function()
             if C_UnitAuras and C_UnitAuras.GetDebuffDataByIndex then
@@ -389,8 +413,8 @@ local function TargetHasMyDebuff(spellName, threshold)
         end)
         if not ok or not name then break end
         local okMatch, matched = pcall(function()
-            if type(name) == "string" and name:lower() == low and (source == "player" or source == nil) then
-                if not expTime or expTime == 0 or (expTime - now) > threshold then
+            if not IsSecret(name) and type(name) == "string" and name:lower() == low and (source == "player" or source == nil) then
+                if not expTime or IsSecret(expTime) or expTime == 0 or (expTime - now) > threshold then
                     return true
                 end
             end
@@ -404,6 +428,15 @@ end
 -- Check if player already has a self-buff/form active
 local function PlayerHasBuff(spellName)
     local low = spellName:lower()
+    local now = GetTime()
+
+    -- 1. Client-side cast tracker
+    local expLocal = playerBuffExpires[low]
+    if expLocal and expLocal > now then
+        return true
+    end
+
+    -- 2. Live Aura API check
     for i = 1, 40 do
         local ok, name = pcall(function()
             if C_UnitAuras and C_UnitAuras.GetBuffDataByIndex then
@@ -416,7 +449,7 @@ local function PlayerHasBuff(spellName)
         end)
         if not ok or not name then break end
         local okMatch, matched = pcall(function()
-            return type(name) == "string" and name:lower() == low
+            return not IsSecret(name) and type(name) == "string" and name:lower() == low
         end)
         if okMatch and matched then return true end
     end
@@ -544,6 +577,10 @@ function NS.EvaluateRotationFlow(variant, secIdx)
                     if not skip and TARGET_DEBUFF_SPELLS[low] and TargetHasMyDebuff(name, 2.5) then
                         skip = true
                     end
+                    -- Skip opener-only step if already cast on this target
+                    if not skip and phaseTag == "OPENER" and targetOpenerCast[low] then
+                        skip = true
+                    end
 
                     if not skip then
                         seenSpell[low] = true
@@ -627,15 +664,49 @@ function NS.NotifyMissingSpells(isLevelUp)
     end
 end
 
--- Keep spellbook & keybind cache always up-to-date
+-- Keep spellbook, keybinds & live cast-flow state always up-to-date
 local spellFrame = CreateFrame("Frame")
-spellFrame:RegisterEvent("PLAYER_LOGIN")
-spellFrame:RegisterEvent("SPELLS_CHANGED")
-spellFrame:RegisterEvent("PLAYER_LEVEL_UP")
-spellFrame:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
-spellFrame:RegisterEvent("UPDATE_BINDINGS")
-spellFrame:SetScript("OnEvent", function(self, event)
-    if event == "ACTIONBAR_SLOT_CHANGED" or event == "UPDATE_BINDINGS" then
+pcall(spellFrame.RegisterEvent, spellFrame, "PLAYER_LOGIN")
+pcall(spellFrame.RegisterEvent, spellFrame, "SPELLS_CHANGED")
+pcall(spellFrame.RegisterEvent, spellFrame, "PLAYER_LEVEL_UP")
+pcall(spellFrame.RegisterEvent, spellFrame, "ACTIONBAR_SLOT_CHANGED")
+pcall(spellFrame.RegisterEvent, spellFrame, "UPDATE_BINDINGS")
+pcall(spellFrame.RegisterEvent, spellFrame, "UNIT_SPELLCAST_SUCCEEDED")
+pcall(spellFrame.RegisterEvent, spellFrame, "PLAYER_TARGET_CHANGED")
+pcall(spellFrame.RegisterEvent, spellFrame, "PLAYER_REGEN_ENABLED")
+
+spellFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        if arg1 ~= "player" then return end
+        local spellId = arg3
+        local spellName
+        if spellId and C_Spell and C_Spell.GetSpellName then
+            local ok, n = pcall(C_Spell.GetSpellName, spellId)
+            if ok and type(n) == "string" and not IsSecret(n) then spellName = n end
+        elseif spellId and GetSpellInfo then
+            local ok, n = pcall(GetSpellInfo, spellId)
+            if ok and type(n) == "string" and not IsSecret(n) then spellName = n end
+        end
+        if spellName and spellName ~= "" then
+            local low = spellName:lower()
+            local now = GetTime()
+            lastCastSpell = low
+            lastCastTime = now
+            targetOpenerCast[low] = true
+            if TARGET_DEBUFF_SPELLS[low] then
+                targetDebuffExpires[low] = now + TARGET_DEBUFF_SPELLS[low]
+            end
+            if PLAYER_BUFF_SPELLS[low] then
+                playerBuffExpires[low] = now + PLAYER_BUFF_SPELLS[low]
+            end
+            if NS.RefreshHUD then NS.RefreshHUD() end
+        end
+        return
+    elseif event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_REGEN_ENABLED" then
+        ResetTargetTracking()
+        if NS.RefreshHUD then NS.RefreshHUD() end
+        return
+    elseif event == "ACTIONBAR_SLOT_CHANGED" or event == "UPDATE_BINDINGS" then
         NS.RefreshKeybinds()
         if NS.RefreshHUD then NS.RefreshHUD() end
         return
