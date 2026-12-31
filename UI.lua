@@ -1211,6 +1211,16 @@ local function RenderCrawlersTab(parent, width)
         _, myKey = NS.GetMyCrawlerEntry()
     end
 
+    local function CreateCard(p, w, h, x, yPos)
+        local f = TrackWidget(CreateFrame("Frame", nil, p, "BackdropTemplate"))
+        f:SetPoint("TOPLEFT", x, yPos)
+        f:SetSize(w, h)
+        f:SetBackdrop(FLAT_BG)
+        f:SetBackdropColor(COL.cardBg[1], COL.cardBg[2], COL.cardBg[3], COL.cardBg[4])
+        f:SetBackdropBorderColor(COL.border[1], COL.border[2], COL.border[3], 0.9)
+        return f
+    end
+
     -- Header Card
     local hdr = CreateCard(parent, width - 12, 66, 6, y)
     hdr:SetBackdropColor(0.14, 0.10, 0.06, 0.98)
