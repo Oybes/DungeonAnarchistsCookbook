@@ -1208,7 +1208,7 @@ end
 -- ============================================================
 local hudWidgets = {}
 local hudSlots = {}
-local hudMissingBar, hudMissingFS, hudModeBtn, hudSecBtn
+local hudMissingBar, hudMissingFS, hudBuffBtn, hudBuffFS, hudModeBtn, hudSecBtn
 local hudMainNameFS, hudMainHintFS, hudPhaseFS
 local keybindPopup, kbEditBox, kbTitleFS, kbTargetSpell
 local hudScaleLabel, kbToggleBtn, combatToggleBtn
@@ -1467,6 +1467,11 @@ local function RefreshHUD()
         end
 
         local baseH = 118
+        local inLockdown = InCombatLockdown and InCombatLockdown()
+        if hudBuffBtn and inLockdown then
+            hudBuffBtn:SetAlpha(0)
+        end
+
         if #missing > 0 then
             local mNames = {}
             for idx, m in ipairs(missing) do
@@ -1481,6 +1486,7 @@ local function RefreshHUD()
             hudMissingBar:SetPoint("BOTTOMRIGHT", -8, 8)
             hudMissingBar:Show()
             hudMissingBar.missingList = missing
+            if hudBuffBtn and not inLockdown then hudBuffBtn:Hide() end
             baseH = baseH + 26
         elseif unspentPts > 0 then
             hudMissingBar:SetBackdropColor(0.22, 0.16, 0.04, 0.95)
@@ -1491,24 +1497,43 @@ local function RefreshHUD()
             hudMissingBar:SetPoint("BOTTOMRIGHT", -8, 8)
             hudMissingBar:Show()
             hudMissingBar.missingList = nil
+            if hudBuffBtn and not inLockdown then hudBuffBtn:Hide() end
             baseH = baseH + 26
-        elseif #buffReminders > 0 then
-            hudMissingBar:SetBackdropColor(0.18, 0.12, 0.04, 0.95)
-            hudMissingBar:SetBackdropBorderColor(0.88, 0.56, 0.15, 1)
-            hudMissingFS:SetText("|cffffb74d! " .. NS.L("MISSING_BUFF") .. "|r |cffffffff" .. table.concat(buffReminders, ", ") .. "|r")
-            hudMissingBar:ClearAllPoints()
-            hudMissingBar:SetPoint("BOTTOMLEFT", 8, 8)
-            hudMissingBar:SetPoint("BOTTOMRIGHT", -8, 8)
-            hudMissingBar:Show()
-            hudMissingBar.missingList = nil
+        elseif #buffReminders > 0 and not inLockdown then
+            hudMissingBar:Hide()
+            local first = buffReminders[1]
+            local labels = {}
+            for _, br in ipairs(buffReminders) do table.insert(labels, br.label) end
+            if hudBuffBtn then
+                if first.spell then
+                    hudBuffBtn:SetAttribute("type", "spell")
+                    hudBuffBtn:SetAttribute("spell", first.spell)
+                    hudBuffBtn:SetAttribute("unit", first.selfTarget and "player" or nil)
+                    hudBuffBtn.castSpellName = first.spell
+                    hudBuffFS:SetText("|cffffb74d! " .. NS.L("MISSING_BUFF") .. "|r |cff2ee58a" .. table.concat(labels, ", ") .. "|r")
+                else
+                    hudBuffBtn:SetAttribute("type", nil)
+                    hudBuffBtn:SetAttribute("spell", nil)
+                    hudBuffBtn:SetAttribute("unit", nil)
+                    hudBuffBtn.castSpellName = nil
+                    hudBuffFS:SetText("|cffffb74d! " .. NS.L("MISSING_BUFF") .. "|r |cffffffff" .. table.concat(labels, ", ") .. "|r")
+                end
+                hudBuffBtn:ClearAllPoints()
+                hudBuffBtn:SetPoint("BOTTOMLEFT", 8, 8)
+                hudBuffBtn:SetPoint("BOTTOMRIGHT", -8, 8)
+                hudBuffBtn:SetAlpha(1)
+                hudBuffBtn:Show()
+            end
             baseH = baseH + 26
         else
             hudMissingBar:Hide()
+            if hudBuffBtn and not inLockdown then hudBuffBtn:Hide() end
         end
         hudFrame:SetHeight(baseH)
     else
         -- Classic List View (with live known/missing & cooldown indicators!)
         SetFlowElementsVisible(false)
+        if hudBuffBtn and not (InCombatLockdown and InCombatLockdown()) then hudBuffBtn:Hide() end
         ClearHudListWidgets()
         hudFrame:SetWidth(296)
         hudFrame:SetScale((NS.DB and NS.DB.hudScale) or 1.0)
@@ -1740,6 +1765,33 @@ local function CreateHUD()
     end)
     hudMissingBar:SetScript("OnLeave", function() GameTooltip:Hide() end)
     hudMissingBar:Hide()
+
+    -- Clickable Out-of-Combat Self-Buff / Pet Summon SecureActionButton (All 9 Classes!)
+    hudBuffBtn = CreateFrame("Button", "DungeonAnarchistsCookbookBuffBtn", hudFrame, "SecureActionButtonTemplate, BackdropTemplate")
+    hudBuffBtn:SetHeight(22)
+    hudBuffBtn:SetBackdrop(FLAT_BG)
+    hudBuffBtn:SetBackdropColor(0.20, 0.13, 0.04, 0.96)
+    hudBuffBtn:SetBackdropBorderColor(0.95, 0.64, 0.16, 1)
+    hudBuffBtn:RegisterForClicks("LeftButtonUp")
+
+    hudBuffFS = hudBuffBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hudBuffFS:SetPoint("LEFT", 6, 0)
+    hudBuffFS:SetPoint("RIGHT", -6, 0)
+    hudBuffFS:SetJustifyH("LEFT")
+
+    hudBuffBtn:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(0.28, 0.19, 0.06, 1)
+        if self.castSpellName then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(string.format(NS.L("CLICK_TO_CAST"), self.castSpellName), 0.2, 0.95, 0.5)
+            GameTooltip:Show()
+        end
+    end)
+    hudBuffBtn:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(0.20, 0.13, 0.04, 0.96)
+        GameTooltip:Hide()
+    end)
+    hudBuffBtn:Hide()
 
     -- Live update loop (0.15s throttle, only runs while HUD is visible!)
     local elapsedAcc = 0
