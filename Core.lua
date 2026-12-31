@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.4.6"
+NS.Version = "1.5.0"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
@@ -247,6 +247,7 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
         NS.InitDB()
     elseif event == "PLAYER_LOGIN" then
         NS.InitDB()
+        if NS.InitCrawlerRegistry then NS.InitCrawlerRegistry() end
         if NS.InitAchievementsDB then NS.InitAchievementsDB() end
         if NS.UpdateAchievementEvents then NS.UpdateAchievementEvents() end
         local classToken, localizedClass, level, playerName = NS.GetPlayerInfo()
@@ -264,7 +265,9 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
         local _, _, _, colorHex = NS.GetClassColor(classToken)
         local variant = NS.GetActiveVariant()
         local vName = variant and variant.name or "Standard"
-        NS.Print(string.format(NS.L("WELCOME_MSG"), colorHex, playerName, localizedClass, level, vName, NS.DB.mode))
+        local cEntry = NS.GetMyCrawlerEntry and NS.GetMyCrawlerEntry()
+        local displayWho = cEntry and string.format("#%d %s", cEntry.num or 3, NS.FormatCrawlerName(cEntry)) or playerName
+        NS.Print(string.format(NS.L("WELCOME_MSG"), colorHex, displayWho, localizedClass, level, vName, NS.DB.mode))
 
         NS.CheckLevelAlerts(level, false)
     elseif event == "PLAYER_LEVEL_UP" then
@@ -370,6 +373,13 @@ SlashCmdList["DUNGEONANARCHISTSCOOKBOOK"] = function(msg)
             NS.Print(string.format(NS.L("ANNOUNCE_SET"), m:upper()))
             if NS.RefreshUI then NS.RefreshUI() end
         end
+    elseif msg == "crawlers" or msg == "roster" then
+        if NS.DB then NS.DB.activeTab = "crawlers" end
+        if NS.ShowMainFrame then NS.ShowMainFrame() elseif NS.ToggleMainFrame then NS.ToggleMainFrame() end
+        if NS.RefreshUI then NS.RefreshUI() end
+    elseif msg == "sync" then
+        if NS.RequestCrawlerSync then NS.RequestCrawlerSync() end
+        NS.Print(NS.L("CRAWLER_SYNC_MSG"))
     elseif msg == "resetach" then
         if NS.ResetAchievements then NS.ResetAchievements() end
     elseif msg == "reset" then
