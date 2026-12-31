@@ -636,6 +636,149 @@ function NS.EvaluateRotationFlow(variant, secIdx)
     return result
 end
 
+-- ============================================================
+-- SELF-BUFF & PET REMINDER + UNSPENT TALENT POINTS + ST/AOE CYCLE
+-- ============================================================
+local CLASS_BUFF_GROUPS = {
+    WARLOCK = {
+        needPet = true,
+        buffs = { "Fel Armor", "Demon Armor", "Demon Skin" },
+    },
+    HUNTER = {
+        needPet = true,
+        buffs = { "Aspect of the Hawk", "Aspect of the Monkey", "Aspect of the Viper", "Aspect of the Cheetah" },
+    },
+    MAGE = {
+        buffs = { "Arcane Intellect", "Arcane Brilliance" },
+        buffs2 = { "Molten Armor", "Ice Armor", "Mage Armor", "Frost Armor" },
+    },
+    PRIEST = {
+        buffs = { "Power Word: Fortitude", "Prayer of Fortitude" },
+        buffs2 = { "Inner Fire" },
+    },
+    DRUID = {
+        buffs = { "Mark of the Wild", "Gift of the Wild" },
+        buffs2 = { "Thorns" },
+    },
+    WARRIOR = {
+        buffs = { "Battle Shout" },
+    },
+    SHAMAN = {
+        buffs = { "Lightning Shield", "Water Shield" },
+    },
+    PALADIN = {
+        buffs = { "Blessing of Might", "Blessing of Wisdom", "Blessing of Kings", "Greater Blessing of Might", "Greater Blessing of Wisdom", "Greater Blessing of Kings" },
+    },
+    ROGUE = {
+        needPoison = true,
+    },
+}
+
+local function CheckBuffGroup(buffNames)
+    if not buffNames then return nil end
+    local knownAny = nil
+    for _, bName in ipairs(buffNames) do
+        if PlayerHasBuff(bName) then
+            return nil -- Already has one of these buffs!
+        end
+        if not knownAny and NS.IsAbilityKnown(0, bName) then
+            knownAny = bName
+        end
+    end
+    return knownAny -- Missing this learned buff!
+end
+
+function NS.GetMissingClassReminders()
+    local reminders = {}
+    if NS.DB and NS.DB.showBuffReminder == false then return reminders end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return reminders end
+
+    local classToken, _, playerLevel = NS.GetPlayerInfo()
+    local cfg = CLASS_BUFF_GROUPS[classToken]
+    if not cfg then return reminders end
+
+    -- Pet check (Warlock / Hunter — skip Hunter Lone Wolf variant!)
+    if cfg.needPet then
+        local variant = NS.GetActiveVariant and NS.GetActiveVariant()
+        local isLoneWolf = variant and variant.name and variant.name:lower():find("lone wolf")
+        if not isLoneWolf then
+            local knowsPet = NS.IsAbilityKnown(0, "Summon Imp") or NS.IsAbilityKnown(0, "Summon Voidwalker")
+                or NS.IsAbilityKnown(0, "Summon Succubus") or NS.IsAbilityKnown(0, "Call Pet")
+            if knowsPet and (not UnitExists("pet") or UnitIsDead("pet")) then
+                table.insert(reminders, NS.L("MISSING_PET"))
+            end
+        end
+    end
+
+    -- Rogue Weapon Poison check (Level 20+)
+    if cfg.needPoison and playerLevel >= 20 and GetWeaponEnchantInfo then
+        local ok, hasMH = pcall(GetWeaponEnchantInfo)
+        if ok and not hasMH then
+            table.insert(reminders, "Weapon Poison")
+        end
+    end
+
+    local m1 = CheckBuffGroup(cfg.buffs)
+    if m1 then table.insert(reminders, m1) end
+    local m2 = CheckBuffGroup(cfg.buffs2)
+    if m2 then table.insert(reminders, m2) end
+
+    return reminders
+end
+
+function NS.GetUnspentTalentPoints()
+    if UnitCharacterPoints then
+        local ok, pts = pcall(UnitCharacterPoints, "player")
+        if ok and type(pts) == "number" and not IsSecret(pts) and pts > 0 then
+            return pts
+        end
+    end
+    if C_Traits and C_Traits.GetConfigInfo and C_ClassTalents and C_ClassTalents.GetActiveConfigID then
+        local ok, pts = pcall(function()
+            local cid = C_ClassTalents.GetActiveConfigID()
+            if not cid then return 0 end
+            local info = C_Traits.GetConfigInfo(cid)
+            if not info or not info.treeIDs or not info.treeIDs[1] then return 0 end
+            local curr = C_Traits.GetTreeCurrencyInfo(cid, info.treeIDs[1], true)
+            if curr and curr[1] and type(curr[1].quantity) == "number" then
+                return curr[1].quantity
+            end
+            return 0
+        end)
+        if ok and type(pts) == "number" and not IsSecret(pts) and pts > 0 then
+            return pts
+        end
+    end
+    return 0
+end
+
+function NS.GetShortSectionLabel(title, idx, total)
+    local low = (title or ""):lower()
+    if low:find("multi") or low:find("aoe") or low:find("cleave") then
+        return "AoE"
+    elseif low:find("single") then
+        return "ST"
+    elseif low:find("cat") then
+        return "Cat"
+    elseif low:find("bear") then
+        return "Bear"
+    elseif low:find("tank") then
+        return "Tank"
+    elseif low:find("group") or low:find("heal") then
+        return "Heal"
+    end
+    return string.format("%d/%d", idx or 1, total or 1)
+end
+
+function NS.CycleRotationSection()
+    local variant = NS.GetActiveVariant and NS.GetActiveVariant()
+    if not variant or not variant.rotations or #variant.rotations <= 1 then return nil end
+    NS.DB.hudSectionIndex = ((NS.DB.hudSectionIndex or 1) % #variant.rotations) + 1
+    if NS.RefreshHUD then NS.RefreshHUD() end
+    local sec = variant.rotations[NS.DB.hudSectionIndex]
+    return sec and sec.title or ("Section " .. NS.DB.hudSectionIndex)
+end
+
 -- Check & notify player in chat if they forgot to learn unlocked rotation spells
 function NS.NotifyMissingSpells(isLevelUp)
     local playerClass = select(1, NS.GetPlayerInfo())
