@@ -131,6 +131,14 @@ NS.Locales = {
         NO_UPCOMING_MS     = "System AI: No upcoming milestones within the next 5 levels.",
         UPCOMING_MS_HDR    = "Current & upcoming milestones (Lvl %d-%d):",
         SOON_MS_CHAT       = "System AI: Coming up at Level %d — |cffffd100%s|r. Type |cff00ff00/dac|r for details.",
+        CRAWLER_REG_HDR    = "SYSTEM AI CRAWLER REGISTRY",
+        CRAWLER_REG_SUB    = "Unique Crawler numbers synced across your account, Guild, Party & Raid. #1 & #2 are permanently reserved for Founders.",
+        CRAWLER_SYNC_BTN   = "Sync Guild/Party",
+        CRAWLER_SYNC_MSG   = "System AI: Broadcasting Crawler Registry handshake to Guild/Party/Raid...",
+        CRAWLER_COMPANION  = "Companion: %s",
+        CRAWLER_YOU        = "(You)",
+        CRAWLER_TOTAL      = "Registered Crawlers: |cffffd100%d|r",
+        CRAWLER_CLICK_TIP  = "Click to open the System AI Crawler Registry",
     },
 
     da = {
@@ -260,6 +268,14 @@ NS.Locales = {
         NO_UPCOMING_MS     = "System AI: Ingen kommende milestones inden for de naeste 5 levels.",
         UPCOMING_MS_HDR    = "Aktuelle & kommende milestones (Lvl %d-%d):",
         SOON_MS_CHAT       = "System AI: Snart paa Level %d — |cffffd100%s|r. Skriv |cff00ff00/dac|r for detaljer.",
+        CRAWLER_REG_HDR    = "SYSTEM AI CRAWLER REGISTRY",
+        CRAWLER_REG_SUB    = "Unikke Crawler-numre synkroniseret paa tvaers af din konto, Guild, Party & Raid. #1 & #2 er permanent reserveret til Founders.",
+        CRAWLER_SYNC_BTN   = "Synk Guild/Party",
+        CRAWLER_SYNC_MSG   = "System AI: Sender Crawler Registry handshake til Guild/Party/Raid...",
+        CRAWLER_COMPANION  = "Companion: %s",
+        CRAWLER_YOU        = "(Dig)",
+        CRAWLER_TOTAL      = "Registrerede Crawlers: |cffffd100%d|r",
+        CRAWLER_CLICK_TIP  = "Klik for at aabne System AI Crawler Registry",
     },
 }
 
