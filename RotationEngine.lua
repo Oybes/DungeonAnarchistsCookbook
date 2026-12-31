@@ -1,0 +1,661 @@
+local _, NS = ...
+
+-- ============================================================
+-- DYNAMIC ROTATION FLOW ENGINE
+-- Evaluates known spells, cooldowns, active DoTs/Buffs, resources,
+-- and notifies when unlocked rotation spells haven't been learned!
+-- ============================================================
+
+local knownByName = {}
+local knownById = {}
+local knownCount = 0
+local keybindBySpell = {}
+
+local function IsSecret(v)
+    return issecretvalue and issecretvalue(v)
+end
+
+-- Format WoW keybind strings cleanly (e.g. SHIFT-Q -> S-Q, BUTTON4 -> M4)
+local function FormatKeybind(key)
+    if not key or key == "" then return nil end
+    key = key:gsub("SHIFT%-", "S-")
+    key = key:gsub("CTRL%-", "C-")
+    key = key:gsub("ALT%-", "A-")
+    key = key:gsub("NUMPAD", "N")
+    key = key:gsub("MOUSEWHEELUP", "MWU")
+    key = key:gsub("MOUSEWHEELDOWN", "MWD")
+    key = key:gsub("BUTTON(%d+)", "M%1")
+    key = key:gsub("SPACE", "SPC")
+    key = key:gsub("MIDDLEBUTTON", "M3")
+    return key
+end
+
+local function GetSlotBinding(slot)
+    local bindName
+    if slot >= 1 and slot <= 12 then
+        bindName = "ACTIONBUTTON" .. slot
+    elseif slot >= 25 and slot <= 36 then
+        bindName = "MULTIACTIONBAR3BUTTON" .. (slot - 24)
+    elseif slot >= 37 and slot <= 48 then
+        bindName = "MULTIACTIONBAR4BUTTON" .. (slot - 36)
+    elseif slot >= 49 and slot <= 60 then
+        bindName = "MULTIACTIONBAR2BUTTON" .. (slot - 48)
+    elseif slot >= 61 and slot <= 72 then
+        bindName = "MULTIACTIONBAR1BUTTON" .. (slot - 60)
+    end
+    if bindName and GetBindingKey then
+        local k = GetBindingKey(bindName)
+        if k and k ~= "" then return FormatKeybind(k) end
+    end
+    return nil
+end
+
+function NS.RefreshKeybinds()
+    wipe(keybindBySpell)
+    if not GetActionInfo then return end
+
+    for slot = 1, 120 do
+        local ok, aType, id = pcall(GetActionInfo, slot)
+        if ok and aType and id then
+            local spellName
+            if aType == "spell" then
+                if C_Spell and C_Spell.GetSpellName then
+                    local okN, n = pcall(C_Spell.GetSpellName, id)
+                    if okN then spellName = n end
+                elseif GetSpellInfo then
+                    spellName = GetSpellInfo(id)
+                end
+            elseif aType == "macro" and GetMacroSpell then
+                local mSpell = GetMacroSpell(id)
+                if type(mSpell) == "number" then
+                    if C_Spell and C_Spell.GetSpellName then
+                        local okN, n = pcall(C_Spell.GetSpellName, mSpell)
+                        if okN then spellName = n end
+                    elseif GetSpellInfo then
+                        spellName = GetSpellInfo(mSpell)
+                    end
+                elseif type(mSpell) == "string" then
+                    spellName = mSpell
+                end
+            end
+
+            if spellName and spellName ~= "" then
+                local low = spellName:lower()
+                if not keybindBySpell[low] then
+                    -- Try standard action bar binding first
+                    local kb = GetSlotBinding(slot)
+                    -- Also check ElvUI action bar buttons if ElvUI is installed
+                    if not kb and _G["ElvUI_Bar1Button1"] then
+                        local barIdx = math.floor((slot - 1) / 12) + 1
+                        local btnIdx = ((slot - 1) % 12) + 1
+                        local elvBtn = _G["ElvUI_Bar" .. barIdx .. "Button" .. btnIdx]
+                        if elvBtn and elvBtn.GetHotkey then
+                            local okH, hk = pcall(elvBtn.GetHotkey, elvBtn)
+                            if okH and type(hk) == "string" and hk ~= "" then
+                                kb = hk
+                            end
+                        end
+                    end
+                    if kb and kb ~= "" then
+                        keybindBySpell[low] = kb
+                    end
+                end
+            end
+        end
+    end
+end
+
+function NS.GetSpellKeybind(spellName)
+    if not spellName or spellName == "" then return "" end
+    local low = spellName:lower()
+    if NS.DB and NS.DB.customKeybinds and NS.DB.customKeybinds[low] and NS.DB.customKeybinds[low] ~= "" then
+        return NS.DB.customKeybinds[low]
+    end
+    return keybindBySpell[low] or ""
+end
+
+function NS.SetCustomKeybind(spellName, bindText)
+    if not NS.DB or not spellName or spellName == "" then return end
+    if type(NS.DB.customKeybinds) ~= "table" then
+        NS.DB.customKeybinds = {}
+    end
+    local low = spellName:lower()
+    bindText = (bindText or ""):match("^%s*(.-)%s*$")
+    if bindText == "" then
+        NS.DB.customKeybinds[low] = nil
+    else
+        NS.DB.customKeybinds[low] = bindText
+    end
+    if NS.RefreshHUD then NS.RefreshHUD() end
+end
+
+-- Fallback minimum learn levels for key WoW: Forever / Classic class spells
+-- (Also dynamically augmented by WoW's GetSpellLevelLearned(spellId) when available)
+local SPELL_MIN_LEVEL = {
+    -- Warlock
+    ["shadow bolt"] = 1, ["immolate"] = 1, ["summon imp"] = 1,
+    ["corruption"] = 4, ["curse of weakness"] = 4, ["life tap"] = 6,
+    ["bane of agony"] = 8, ["curse of agony"] = 8, ["fear"] = 8,
+    ["summon voidwalker"] = 10, ["drain soul"] = 10, ["drain life"] = 14,
+    ["summon succubus"] = 20, ["rain of fire"] = 20, ["hellfire"] = 30,
+    ["summon felhunter"] = 30, ["searing pain"] = 18, ["soul fire"] = 48,
+    -- Druid
+    ["wrath"] = 1, ["moonfire"] = 4, ["thorns"] = 6, ["bear form"] = 10,
+    ["maul"] = 10, ["demoralizing roar"] = 10, ["growl"] = 10,
+    ["cure poison"] = 14, ["swipe"] = 16, ["aquatic form"] = 16,
+    ["faerie fire"] = 18, ["starfire"] = 20, ["cat form"] = 20,
+    ["claw"] = 20, ["prowl"] = 20, ["rip"] = 20, ["shred"] = 22,
+    ["rake"] = 24, ["ferocious bite"] = 32, ["ravage"] = 32, ["pounce"] = 36,
+    ["hurricane"] = 40, ["rejuvenation"] = 4, ["regrowth"] = 12,
+    ["healing touch"] = 1, ["tranquility"] = 30,
+    -- Hunter
+    ["raptor strike"] = 1, ["auto shot"] = 1, ["serpent sting"] = 4,
+    ["arcane shot"] = 6, ["concussive shot"] = 8, ["tame beast"] = 10,
+    ["hunter's mark"] = 6, ["multi-shot"] = 18, ["aimed shot"] = 20,
+    ["feign death"] = 30, ["rapid fire"] = 26, ["mongoose bite"] = 16,
+    ["wing clip"] = 12, ["explosive trap"] = 34, ["immolation trap"] = 16,
+    -- Mage
+    ["fireball"] = 1, ["frost armor"] = 1, ["frostbolt"] = 4,
+    ["fire blast"] = 6, ["arcane missiles"] = 8, ["frost nova"] = 10,
+    ["arcane explosion"] = 14, ["flamestrike"] = 16, ["blizzard"] = 20,
+    ["evocation"] = 20, ["cone of cold"] = 26, ["scorch"] = 22,
+    ["ice armor"] = 30, ["pyroblast"] = 20, ["blast wave"] = 30,
+    -- Paladin
+    ["seal of righteousness"] = 1, ["holy light"] = 1, ["judgement"] = 4,
+    ["blessing of might"] = 4, ["divine protection"] = 6, ["hammer of justice"] = 8,
+    ["redemption"] = 12, ["consecration"] = 20, ["flash of light"] = 20,
+    ["exorcism"] = 20, ["seal of command"] = 20, ["hammer of wrath"] = 44,
+    ["holy shock"] = 40, ["avenger's shield"] = 40,
+    -- Priest
+    ["smite"] = 1, ["lesser heal"] = 1, ["power word: fortitude"] = 1,
+    ["shadow word: pain"] = 4, ["power word: shield"] = 6, ["renew"] = 8,
+    ["mind blast"] = 10, ["psychic scream"] = 14, ["heal"] = 16,
+    ["mind flay"] = 20, ["flash heal"] = 20, ["holy fire"] = 20,
+    ["prayer of healing"] = 30, ["shadowform"] = 40, ["greater heal"] = 40,
+    ["vampiric embrace"] = 30,
+    -- Rogue
+    ["sinister strike"] = 1, ["eviscerate"] = 1, ["stealth"] = 1,
+    ["backstab"] = 4, ["gouge"] = 6, ["evasion"] = 8, ["slice and dice"] = 10,
+    ["sprint"] = 10, ["kick"] = 12, ["garrote"] = 14, ["feint"] = 16,
+    ["ambush"] = 18, ["rupture"] = 20, ["cheap shot"] = 26, ["kidney shot"] = 30,
+    ["vanish"] = 22, ["blade flurry"] = 30, ["adrenaline rush"] = 40,
+    -- Shaman
+    ["lightning bolt"] = 1, ["rockbiter weapon"] = 1, ["earth shock"] = 4,
+    ["healing wave"] = 1, ["searing totem"] = 10, ["flame shock"] = 10,
+    ["lightning shield"] = 8, ["flametongue weapon"] = 10, ["frost shock"] = 20,
+    ["ghost wolf"] = 20, ["lesser healing wave"] = 20, ["windfury weapon"] = 30,
+    ["chain lightning"] = 32, ["chain heal"] = 40, ["stormstrike"] = 40,
+    -- Warrior
+    ["heroic strike"] = 1, ["battle shout"] = 1, ["charge"] = 4, ["rend"] = 4,
+    ["thunder clap"] = 6, ["hamstring"] = 8, ["defensive stance"] = 10,
+    ["sunder armor"] = 10, ["taunt"] = 10, ["bloodrage"] = 10,
+    ["overpower"] = 12, ["revenge"] = 14, ["cleave"] = 20, ["slam"] = 20,
+    ["execute"] = 24, ["berserker stance"] = 30, ["intercept"] = 30,
+    ["berserker rage"] = 32, ["whirlwind"] = 36, ["mortal strike"] = 40,
+    ["bloodthirst"] = 40, ["shield slam"] = 40, ["recklessness"] = 50,
+}
+
+-- Spells that apply a debuff to the target (skip if already active with >2.5s left)
+local TARGET_DEBUFF_SPELLS = {
+    ["corruption"] = true, ["bane of agony"] = true, ["curse of agony"] = true,
+    ["immolate"] = true, ["curse of elements"] = true, ["curse of the elements"] = true,
+    ["curse of shadow"] = true, ["curse of recklessness"] = true, ["curse of weakness"] = true,
+    ["siphon life"] = true, ["unstable affliction"] = true, ["haunt"] = true,
+    ["moonfire"] = true, ["insect swarm"] = true, ["faerie fire"] = true,
+    ["rake"] = true, ["rip"] = true, ["lacerate"] = true,
+    ["serpent sting"] = true, ["hunter's mark"] = true, ["viper sting"] = true,
+    ["shadow word: pain"] = true, ["vampiric touch"] = true, ["vampiric embrace"] = true,
+    ["devouring plague"] = true, ["holy fire"] = true,
+    ["rend"] = true, ["sunder armor"] = true, ["thunder clap"] = true, ["demoralizing shout"] = true,
+    ["rupture"] = true, ["garrote"] = true, ["hemorrhage"] = true,
+    ["flame shock"] = true,
+}
+
+-- Self-buff / stance / form spells (skip if already active on player)
+local PLAYER_BUFF_SPELLS = {
+    ["moonkin form"] = true, ["cat form"] = true, ["bear form"] = true, ["dire bear form"] = true,
+    ["shadowform"] = true, ["battle shout"] = true, ["lightning shield"] = true,
+    ["water shield"] = true, ["slice and dice"] = true, ["thorns"] = true,
+    ["seal of righteousness"] = true, ["seal of command"] = true, ["seal of wisdom"] = true,
+    ["seal of light"] = true, ["seal of blood"] = true, ["seal of vengeance"] = true,
+    ["righteous fury"] = true, ["inner fire"] = true, ["frost armor"] = true,
+    ["ice armor"] = true, ["mage armor"] = true, ["molten armor"] = true,
+    ["demon armor"] = true, ["fel armor"] = true, ["aspect of the hawk"] = true,
+    ["aspect of the monkey"] = true, ["aspect of the viper"] = true,
+}
+
+-- Refresh cached spellbook lookup (supports both modern C_SpellBook 11.x/1.60.1 and legacy Classic)
+function NS.RefreshKnownSpells()
+    wipe(knownByName)
+    wipe(knownById)
+    knownCount = 0
+
+    -- Modern C_SpellBook API (WoW: Forever 1.60.1 / Retail 11.x+)
+    if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookSkillLineInfo then
+        local bank = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or 0
+        local numLines = C_SpellBook.GetNumSpellBookSkillLines() or 0
+        for line = 1, numLines do
+            local ok, info = pcall(C_SpellBook.GetSpellBookSkillLineInfo, line)
+            if ok and info and info.itemIndexOffset and info.numSpellBookItems then
+                for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+                    local okItem, itemInfo = pcall(C_SpellBook.GetSpellBookItemInfo, i, bank)
+                    local okName, spellName = pcall(C_SpellBook.GetSpellBookItemName, i, bank)
+                    if okName and spellName and spellName ~= "" then
+                        knownByName[spellName:lower()] = spellName
+                        knownCount = knownCount + 1
+                    end
+                    if okItem and itemInfo and itemInfo.spellID then
+                        knownById[itemInfo.spellID] = (okName and spellName) or true
+                    end
+                end
+            end
+        end
+    end
+
+    -- Legacy Classic API fallback
+    if knownCount == 0 and GetNumSpellTabs and GetSpellTabInfo and GetSpellBookItemName then
+        local numTabs = GetNumSpellTabs() or 0
+        for tab = 1, numTabs do
+            local _, _, offset, numSpells = GetSpellTabInfo(tab)
+            if offset and numSpells then
+                for i = offset + 1, offset + numSpells do
+                    local spellName, _, spellId = GetSpellBookItemName(i, BOOKTYPE_SPELL or "spell")
+                    if spellName and spellName ~= "" then
+                        knownByName[spellName:lower()] = spellName
+                        knownCount = knownCount + 1
+                    end
+                    if spellId then
+                        knownById[spellId] = spellName or true
+                    end
+                end
+            end
+        end
+    end
+end
+
+function NS.IsAbilityKnown(spellId, spellName)
+    if not spellName or spellName == "" then return false end
+    local low = spellName:lower()
+
+    -- Special pseudo-abilities
+    if low == "attack" or low == "auto attack" or low == "melee" then
+        return true
+    end
+    if low == "wands" or low == "shoot" then
+        if knownByName["shoot"] or (GetInventoryItemID and GetInventoryItemID("player", 18) ~= nil) then
+            return true
+        end
+        return false
+    end
+
+    if spellId and spellId > 0 then
+        if knownById[spellId] then return true end
+        if IsPlayerSpell then
+            local ok, res = pcall(IsPlayerSpell, spellId)
+            if ok and res then return true end
+        end
+        if IsSpellKnown then
+            local ok, res = pcall(IsSpellKnown, spellId)
+            if ok and res then return true end
+        end
+    end
+
+    if knownByName[low] then return true end
+
+    -- Modern C_Spell.GetSpellInfo fallback (only if spellbook wasn't populated)
+    if knownCount == 0 then
+        if C_Spell and C_Spell.IsSpellUsable then
+            local ok, usable, noMana = pcall(C_Spell.IsSpellUsable, spellName)
+            if ok and (usable or noMana) then return true end
+        end
+        if GetSpellInfo then
+            local ok, name = pcall(GetSpellInfo, spellName)
+            if ok and name then return true end
+        end
+    end
+
+    return false
+end
+
+function NS.GetSpellCooldownRemaining(spellId, spellName)
+    local start, duration
+    if C_Spell and C_Spell.GetSpellCooldown then
+        local ok, info = pcall(C_Spell.GetSpellCooldown, spellName)
+        if not ok or not info then
+            if spellId and spellId > 0 then
+                ok, info = pcall(C_Spell.GetSpellCooldown, spellId)
+            end
+        end
+        if ok and info then
+            start, duration = info.startTime, info.duration
+        end
+    end
+    if not start and GetSpellCooldown then
+        local ok, s, d = pcall(GetSpellCooldown, spellName)
+        if ok then start, duration = s, d end
+    end
+    -- Guard against secret values / non-numbers in WoW 1.60.1
+    if IsSecret(start) or IsSecret(duration) then
+        return 0
+    end
+    local okCalc, rem = pcall(function()
+        if not start or start == 0 or not duration or duration <= 1.5 then
+            return 0
+        end
+        local r = (start + duration) - GetTime()
+        return r > 0 and r or 0
+    end)
+    return (okCalc and type(rem) == "number" and not IsSecret(rem)) and rem or 0
+end
+
+function NS.IsAbilityUsable(spellId, spellName)
+    local low = (spellName or ""):lower()
+    if low == "attack" or low == "auto attack" or low == "wands" or low == "shoot" then
+        return true, false
+    end
+    if C_Spell and C_Spell.IsSpellUsable then
+        local ok, usable, noMana = pcall(C_Spell.IsSpellUsable, spellName)
+        if ok and usable ~= nil and not IsSecret(usable) and not IsSecret(noMana) then
+            return usable, noMana
+        end
+    end
+    if IsUsableSpell then
+        local ok, usable, noMana = pcall(IsUsableSpell, spellName)
+        if ok and usable ~= nil and not IsSecret(usable) and not IsSecret(noMana) then
+            return usable, noMana
+        end
+    end
+    return true, false
+end
+
+-- Check if target has player's debuff active with > threshold seconds left
+local function TargetHasMyDebuff(spellName, threshold)
+    if not UnitExists("target") or UnitIsDead("target") then return false end
+    threshold = threshold or 2.5
+    local low = spellName:lower()
+    local now = GetTime()
+
+    for i = 1, 40 do
+        local ok, name, expTime, source = pcall(function()
+            if C_UnitAuras and C_UnitAuras.GetDebuffDataByIndex then
+                local data = C_UnitAuras.GetDebuffDataByIndex("target", i, "PLAYER")
+                if not data then return nil end
+                return data.name, data.expirationTime, data.sourceUnit
+            elseif UnitDebuff then
+                local n, _, _, _, _, e, s = UnitDebuff("target", i, "PLAYER")
+                return n, e, s
+            end
+            return nil
+        end)
+        if not ok or not name then break end
+        local okMatch, matched = pcall(function()
+            if type(name) == "string" and name:lower() == low and (source == "player" or source == nil) then
+                if not expTime or expTime == 0 or (expTime - now) > threshold then
+                    return true
+                end
+            end
+            return false
+        end)
+        if okMatch and matched then return true end
+    end
+    return false
+end
+
+-- Check if player already has a self-buff/form active
+local function PlayerHasBuff(spellName)
+    local low = spellName:lower()
+    for i = 1, 40 do
+        local ok, name = pcall(function()
+            if C_UnitAuras and C_UnitAuras.GetBuffDataByIndex then
+                local data = C_UnitAuras.GetBuffDataByIndex("player", i)
+                return data and data.name or nil
+            elseif UnitBuff then
+                return UnitBuff("player", i)
+            end
+            return nil
+        end)
+        if not ok or not name then break end
+        local okMatch, matched = pcall(function()
+            return type(name) == "string" and name:lower() == low
+        end)
+        if okMatch and matched then return true end
+    end
+    return false
+end
+
+-- Determine minimum learn level for a spell (API + fallback table)
+function NS.GetSpellMinLevel(spellId, spellName)
+    if spellId and spellId > 0 and GetSpellLevelLearned then
+        local lvl = GetSpellLevelLearned(spellId)
+        if lvl and lvl > 0 then
+            return lvl
+        end
+    end
+    if spellName then
+        local low = spellName:lower()
+        if SPELL_MIN_LEVEL[low] then
+            return SPELL_MIN_LEVEL[low]
+        end
+    end
+    return nil
+end
+
+-- Scan active variant for rotation spells that player has unlocked by level, but hasn't learned yet
+function NS.GetMissingUnlockedSpells(variant)
+    local missing = {}
+    local seen = {}
+    if not variant or not variant.rotations then return missing end
+
+    local _, _, playerLevel = NS.GetPlayerInfo()
+
+    local function CheckList(list)
+        if not list then return end
+        for _, st in ipairs(list) do
+            local name = st.spell
+            if name and name ~= "" then
+                local low = name:lower()
+                if not seen[low] and low ~= "attack" and low ~= "wands" and low ~= "shoot" then
+                    seen[low] = true
+                    if not NS.IsAbilityKnown(st.id, name) then
+                        local reqLvl = NS.GetSpellMinLevel(st.id, name)
+                        if reqLvl and reqLvl <= playerLevel then
+                            table.insert(missing, {
+                                spell = name,
+                                id = st.id,
+                                reqLevel = reqLvl,
+                            })
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    for _, sec in ipairs(variant.rotations) do
+        CheckList(sec.opener)
+        CheckList(sec.loop)
+    end
+
+    table.sort(missing, function(a, b) return (a.reqLevel or 0) < (b.reqLevel or 0) end)
+    return missing
+end
+
+-- ============================================================
+-- LIVE ROTATION FLOW EVALUATION
+-- Returns: queue (ordered next spells), missingUnlocked (untrained spells), allSteps
+-- ============================================================
+function NS.EvaluateRotationFlow(variant, secIdx)
+    local result = {
+        queue = {},
+        missingUnlocked = {},
+        sectionTitle = "Rotation",
+        totalSections = 0,
+    }
+    if not variant or not variant.rotations or #variant.rotations == 0 then
+        return result
+    end
+
+    result.totalSections = #variant.rotations
+    secIdx = secIdx or 1
+    if secIdx < 1 or secIdx > #variant.rotations then secIdx = 1 end
+    local sec = variant.rotations[secIdx]
+    result.sectionTitle = sec.title or variant.name or "Rotation"
+    result.missingUnlocked = NS.GetMissingUnlockedSpells(variant)
+
+    local readyNow = {}
+    local onCooldown = {}
+    local lowResource = {}
+    local deferred = {}
+    local seenSpell = {}
+
+    local playerManaPct = 100
+    if UnitPower and UnitPowerMax then
+        local okM, pct = pcall(function()
+            local curM = UnitPower("player", 0)
+            local maxM = UnitPowerMax("player", 0)
+            if IsSecret(curM) or IsSecret(maxM) then return 100 end
+            if type(curM) == "number" and type(maxM) == "number" and maxM > 0 then
+                return (curM / maxM) * 100
+            end
+            return 100
+        end)
+        if okM and type(pct) == "number" and not IsSecret(pct) then
+            playerManaPct = pct
+        end
+    end
+
+    local function ProcessSteps(steps, phaseTag)
+        if not steps then return end
+        for _, st in ipairs(steps) do
+            local name = st.spell
+            if name and name ~= "" then
+                local low = name:lower()
+                if not seenSpell[low] and NS.IsAbilityKnown(st.id, name) then
+                    -- Skip summon pet if pet already exists
+                    local skip = false
+                    if low:find("^summon ") and UnitExists("pet") and not UnitIsDead("pet") then
+                        skip = true
+                    end
+                    -- Skip active player self-buff/form
+                    if not skip and PLAYER_BUFF_SPELLS[low] and PlayerHasBuff(name) then
+                        skip = true
+                    end
+                    -- Skip active target DoT/debuff with >2.5s remaining
+                    if not skip and TARGET_DEBUFF_SPELLS[low] and TargetHasMyDebuff(name, 2.5) then
+                        skip = true
+                    end
+
+                    if not skip then
+                        seenSpell[low] = true
+                        local cdLeft = NS.GetSpellCooldownRemaining(st.id, name)
+                        local usable, noMana = NS.IsAbilityUsable(st.id, name)
+                        local hintLow = (st.hint or ""):lower()
+
+                        local entry = {
+                            spell = name,
+                            id = st.id,
+                            hint = st.hint or "",
+                            desc = st.desc or "",
+                            phase = phaseTag,
+                            cdLeft = cdLeft,
+                            usable = usable,
+                            noMana = noMana,
+                            icon = NS.GetSpellIcon(st.id, name),
+                        }
+
+                        -- Defer mana-saver (Wands/Attack) when player still has plenty of mana (>40%)
+                        if (low == "wands" or low == "shoot" or low == "attack") and hintLow:find("mana") and playerManaPct > 40 then
+                            entry.state = "deferred"
+                            table.insert(deferred, entry)
+                        elseif cdLeft > 0 then
+                            entry.state = "cooldown"
+                            table.insert(onCooldown, entry)
+                        elseif not usable then
+                            entry.state = "unusable"
+                            table.insert(lowResource, entry)
+                        else
+                            entry.state = "ready"
+                            table.insert(readyNow, entry)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- Opener spells have top priority while their DoTs/buffs aren't up, then Loop!
+    ProcessSteps(sec.opener, "OPENER")
+    ProcessSteps(sec.loop, "LOOP")
+
+    -- Sort cooldowns by soonest available
+    table.sort(onCooldown, function(a, b) return a.cdLeft < b.cdLeft end)
+
+    -- Assemble live flow queue: Ready -> Soonest Cooldown -> Deferred (Wands/Auto) -> Unusable
+    for _, e in ipairs(readyNow) do table.insert(result.queue, e) end
+    for _, e in ipairs(onCooldown) do table.insert(result.queue, e) end
+    for _, e in ipairs(deferred) do table.insert(result.queue, e) end
+    for _, e in ipairs(lowResource) do table.insert(result.queue, e) end
+
+    return result
+end
+
+-- Check & notify player in chat if they forgot to learn unlocked rotation spells
+function NS.NotifyMissingSpells(isLevelUp)
+    local playerClass = select(1, NS.GetPlayerInfo())
+    if NS.DB and NS.DB.viewClass ~= playerClass then return end
+    local variant = NS.GetActiveVariant()
+    if not variant then return end
+
+    local missing = NS.GetMissingUnlockedSpells(variant)
+    if #missing > 0 then
+        local names = {}
+        for _, m in ipairs(missing) do
+            table.insert(names, string.format("%s (Lvl %d)", m.spell, m.reqLevel))
+        end
+        NS.Print(string.format(NS.L("MISSING_CHAT"), table.concat(names, ", ")))
+        if isLevelUp and NS.DB and NS.DB.showAlerts and NS.ShowAlertBanner then
+            local hits = {}
+            for _, m in ipairs(missing) do
+                table.insert(hits, {
+                    category = "Mangler Spell!",
+                    title = m.spell .. " (Laast op paa Lvl " .. m.reqLevel .. ")",
+                    detail = "Indgaar i din aktive rotation (" .. variant.name .. ") — besoeg din Class Trainer!",
+                })
+            end
+            NS.ShowAlertBanner(UnitLevel("player") or 1, hits)
+        end
+    end
+end
+
+-- Keep spellbook & keybind cache always up-to-date
+local spellFrame = CreateFrame("Frame")
+spellFrame:RegisterEvent("PLAYER_LOGIN")
+spellFrame:RegisterEvent("SPELLS_CHANGED")
+spellFrame:RegisterEvent("PLAYER_LEVEL_UP")
+spellFrame:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
+spellFrame:RegisterEvent("UPDATE_BINDINGS")
+spellFrame:SetScript("OnEvent", function(self, event)
+    if event == "ACTIONBAR_SLOT_CHANGED" or event == "UPDATE_BINDINGS" then
+        NS.RefreshKeybinds()
+        if NS.RefreshHUD then NS.RefreshHUD() end
+        return
+    end
+    NS.RefreshKnownSpells()
+    NS.RefreshKeybinds()
+    if event == "PLAYER_LOGIN" then
+        C_Timer.After(2.0, function()
+            NS.RefreshKnownSpells()
+            NS.RefreshKeybinds()
+            NS.NotifyMissingSpells(false)
+            if NS.RefreshHUD then NS.RefreshHUD() end
+        end)
+    elseif event == "PLAYER_LEVEL_UP" then
+        C_Timer.After(1.5, function()
+            NS.RefreshKnownSpells()
+            NS.NotifyMissingSpells(true)
+            if NS.RefreshHUD then NS.RefreshHUD() end
+        end)
+    elseif event == "SPELLS_CHANGED" then
+        if NS.RefreshHUD then NS.RefreshHUD() end
+    end
+end)
