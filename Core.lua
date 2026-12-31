@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.2.0"
+NS.Version = "1.3.0"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
@@ -129,6 +129,12 @@ function NS.InitDB()
     end
     if db.showKeybinds == nil then
         db.showKeybinds = true
+    end
+    if db.hudCombatOnly == nil then
+        db.hudCombatOnly = false
+    end
+    if db.showBuffReminder == nil then
+        db.showBuffReminder = true
     end
     if type(db.customKeybinds) ~= "table" then
         db.customKeybinds = {}
@@ -284,6 +290,27 @@ SlashCmdList["DUNGEONANARCHISTSCOOKBOOK"] = function(msg)
             NS.DB.showHUD = true
             if NS.RefreshHUD then NS.RefreshHUD() end
             NS.Print(string.format(NS.L("HUD_SWITCHED"), NS.DB.hudMode == "flow" and NS.L("FLOW_NAME") or NS.L("LIST_NAME")))
+        end
+    elseif msg == "aoe" or msg == "st" then
+        if NS.CycleRotationSection then
+            local title = NS.CycleRotationSection()
+            if title then
+                NS.Print("Rotation: |cffffd100" .. title .. "|r")
+            end
+        end
+    elseif msg == "combat" then
+        if NS.DB then
+            NS.DB.hudCombatOnly = not NS.DB.hudCombatOnly
+            if NS.RefreshHUD then NS.RefreshHUD() end
+            if NS.RefreshUI then NS.RefreshUI() end
+            NS.Print(NS.DB.hudCombatOnly and NS.L("COMBAT_HUD_ON") or NS.L("COMBAT_HUD_OFF"))
+        end
+    elseif msg == "buffs" then
+        if NS.DB then
+            NS.DB.showBuffReminder = not NS.DB.showBuffReminder
+            if NS.RefreshHUD then NS.RefreshHUD() end
+            if NS.RefreshUI then NS.RefreshUI() end
+            NS.Print(NS.DB.showBuffReminder and NS.L("BUFF_REMIND_ON") or NS.L("BUFF_REMIND_OFF"))
         end
     elseif msg == "keybinds" or msg == "kb" then
         if NS.DB then
