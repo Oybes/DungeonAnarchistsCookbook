@@ -812,7 +812,7 @@ NS.Data = {
                     },
                     rotations = {
                         {
-                            title = "Single target",
+                            title = "Single Target",
                             opener = {
                                 { spell = "Fireball", id = 133, hint = "Up until lvl 20", desc = "" },
                                 { spell = "Frostbolt", id = 116, hint = "", desc = "" },
@@ -823,7 +823,7 @@ NS.Data = {
                             },
                         },
                         {
-                            title = "Single Target - Rotation",
+                            title = "AoE",
                             opener = {
                                 { spell = "Flamestrike", id = 2120, hint = "", desc = "" },
                                 { spell = "Blizzard", id = 10, hint = "", desc = "" },
@@ -866,7 +866,7 @@ NS.Data = {
                     },
                     rotations = {
                         {
-                            title = "Single target",
+                            title = "Single Target",
                             opener = {
                                 { spell = "Pyroblast", id = 11366, hint = "", desc = "" },
                                 { spell = "Fireball", id = 143, hint = "", desc = "" },
@@ -877,7 +877,7 @@ NS.Data = {
                             },
                         },
                         {
-                            title = "Single TargetPrecast with Pyroblast",
+                            title = "AoE",
                             opener = {
                                 { spell = "Flamestrike", id = 2120, hint = "", desc = "" },
                                 { spell = "Blast Wave", id = 11113, hint = "", desc = "" },
@@ -915,7 +915,7 @@ NS.Data = {
                     },
                     rotations = {
                         {
-                            title = "Single target",
+                            title = "Single Target",
                             opener = {
                                 { spell = "Arcane Wrath", id = 1326079, hint = "", desc = "" },
                                 { spell = "Arcane Blast", id = 1239700, hint = "", desc = "" },
@@ -927,7 +927,7 @@ NS.Data = {
                             },
                         },
                         {
-                            title = "Single Target",
+                            title = "AoE",
                             opener = {
                                 { spell = "Flamestrike", id = 2120, hint = "", desc = "" },
                                 { spell = "Arcane Explosion", id = 1449, hint = "", desc = "" },
