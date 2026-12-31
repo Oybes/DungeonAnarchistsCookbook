@@ -730,6 +730,19 @@ local function RenderAchievementsTab(parent, width)
     end)
     testAchBtn:SetPoint("BOTTOMRIGHT", -10, 6)
 
+    local aMode = (NS.DB and NS.DB.announceMode) or "off"
+    local aLabel = (aMode == "party" and NS.L("ANNOUNCE_PARTY"))
+        or (aMode == "guild" and NS.L("ANNOUNCE_GUILD"))
+        or (aMode == "say" and NS.L("ANNOUNCE_SAY"))
+        or NS.L("ANNOUNCE_OFF")
+    local annBtn = CreatePillButton(topCard, aLabel, 136, 20, function()
+        if NS.CycleAnnounceMode then NS.CycleAnnounceMode() end
+    end)
+    annBtn:SetPoint("RIGHT", testAchBtn, "LEFT", -6, 0)
+    if aMode ~= "off" then
+        SetPillActive(annBtn, true, 0.15, 0.68, 0.98)
+    end
+
     y = y - 64
 
     -- Category Filter Pills
