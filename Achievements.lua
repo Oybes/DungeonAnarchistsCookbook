@@ -794,6 +794,24 @@ function NS.InitAchievementsDB()
     if type(NS.DB.achUnlocked) ~= "table" then
         NS.DB.achUnlocked = {}
     end
+
+    -- Auto-clean any level milestone achievements above the character's actual level
+    local curLvl = (UnitLevel and UnitLevel("player")) or 0
+    if curLvl > 0 then
+        local lvlIds = {
+            { "level_10", 10 }, { "level_20", 20 }, { "level_30", 30 },
+            { "level_40", 40 }, { "level_50", 50 }, { "level_60", 60 },
+        }
+        for _, pair in ipairs(lvlIds) do
+            local lid, req = pair[1], pair[2]
+            if curLvl < req then
+                NS.DB.achUnlocked[lid] = nil
+                if (NS.DB.achProgress[lid] or 0) > curLvl then
+                    NS.DB.achProgress[lid] = curLvl
+                end
+            end
+        end
+    end
 end
 
 function NS.IsAchievementsEnabled()
@@ -1032,7 +1050,11 @@ achFrame:SetScript("OnEvent", function(self, event, ...)
         NS.IncrementAchievement("death_10", 1)
         NS.IncrementAchievement("death_25", 1)
     elseif event == "PLAYER_LEVEL_UP" then
-        local newLvl = tonumber(select(1, ...)) or UnitLevel("player") or 1
+        local lvlArg = select(1, ...)
+        local newLvl = tonumber(lvlArg) or (UnitLevel and UnitLevel("player")) or 1
+        if newLvl < 1 or newLvl > 60 then
+            newLvl = (UnitLevel and UnitLevel("player")) or 1
+        end
         NS.IncrementAchievement("level_up_1", 1)
         NS.SetAchievementProgress("level_10", newLvl)
         NS.SetAchievementProgress("level_20", newLvl)
