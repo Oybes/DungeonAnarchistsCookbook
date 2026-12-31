@@ -296,13 +296,142 @@ local function RenderRotationTab(parent, variant, width)
 end
 
 -- ============================================================
--- TAB 2: TALENTS & EXPORT
+-- TAB 2: TALENTS, LEVEL-BY-LEVEL ORDER & EXPORT
 -- ============================================================
+local function GetTalentIconSafe(iconId, talentName)
+    if iconId and iconId > 0 then return iconId end
+    local tex = NS.GetSpellIcon(0, talentName)
+    if tex and tex ~= "Interface\\Icons\\INV_Misc_QuestionMark" then
+        return tex
+    end
+    return "Interface\\Icons\\INV_Misc_Book_11"
+end
+
 local function RenderTalentsTab(parent, variant, width)
     local y = -8
     if not variant then return 40 end
 
-    -- Export String Card
+    local _, _, playerLevel = NS.GetPlayerInfo()
+    local tPath = NS.GetActiveTalentPath and NS.GetActiveTalentPath()
+
+    -- 1. Tree Split & Current-Level "PUT POINT HERE" Highlight Card
+    if tPath and tPath.steps and #tPath.steps > 0 then
+        local splitBar = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+        splitBar:SetPoint("TOPLEFT", 8, y)
+        splitBar:SetSize(width - 18, 26)
+        splitBar:SetBackdrop(FLAT_BG)
+        splitBar:SetBackdropColor(0.11, 0.085, 0.11, 0.96)
+        splitBar:SetBackdropBorderColor(COL.gold[1] * 0.7, COL.gold[2] * 0.7, COL.gold[3] * 0.7, 0.95)
+
+        local splitFS = splitBar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        splitFS:SetPoint("CENTER", 0, 0)
+        splitFS:SetText("|cffffc857" .. (tPath.split or "") .. "|r")
+        y = y - 32
+
+        -- Find current or next recommended talent for player's level
+        local targetLvl = math.max(10, math.min(60, playerLevel))
+        local curStep = nil
+        for _, st in ipairs(tPath.steps) do
+            if targetLvl >= st.from and targetLvl <= st.to then
+                curStep = st
+                break
+            end
+        end
+        if not curStep then curStep = tPath.steps[1] end
+
+        if curStep then
+            local nextCard = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+            nextCard:SetPoint("TOPLEFT", 8, y)
+            nextCard:SetSize(width - 18, 54)
+            nextCard:SetBackdrop(FLAT_BG)
+            nextCard:SetBackdropColor(0.20, 0.14, 0.04, 0.98)
+            nextCard:SetBackdropBorderColor(1.0, 0.80, 0.15, 1)
+
+            local icBg = CreateFrame("Frame", nil, nextCard, "BackdropTemplate")
+            icBg:SetSize(36, 36)
+            icBg:SetPoint("LEFT", 10, 0)
+            icBg:SetBackdrop(FLAT_BG)
+            icBg:SetBackdropColor(0, 0, 0, 1)
+            icBg:SetBackdropBorderColor(1, 0.82, 0.2, 1)
+
+            local ic = icBg:CreateTexture(nil, "ARTWORK")
+            ic:SetPoint("TOPLEFT", 1, -1)
+            ic:SetPoint("BOTTOMRIGHT", -1, 1)
+            ic:SetTexture(GetTalentIconSafe(curStep.icon, curStep.name))
+            ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+            local lblTop = nextCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            lblTop:SetPoint("TOPLEFT", icBg, "TOPRIGHT", 10, -2)
+            lblTop:SetText(playerLevel < 10 and ("|cffffd100" .. NS.L("TALENT_PRE10") .. "|r") or ("|cff2ee58a" .. string.format(NS.L("TALENT_NEXT_HDR"), playerLevel) .. "|r"))
+
+            local lvlRange = (curStep.from == curStep.to) and ("Lvl " .. curStep.from) or ("Lvl " .. curStep.from .. "-" .. curStep.to)
+            local lblVal = nextCard:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+            lblVal:SetPoint("TOPLEFT", lblTop, "BOTTOMLEFT", 0, -3)
+            lblVal:SetText("|cffffffff" .. curStep.name .. "|r  |cffffc857(" .. curStep.rank .. ")|r  |cffaaaaaa[" .. lvlRange .. "]|r")
+
+            y = y - 62
+        end
+
+        -- 2. Full Level-by-Level Talent Order List
+        local ordHdr = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+        ordHdr:SetPoint("TOPLEFT", 10, y)
+        ordHdr:SetText("|cffffc857" .. NS.L("TALENT_ORDER_HDR") .. "|r")
+        y = y - 20
+
+        for _, st in ipairs(tPath.steps) do
+            local isNow = (playerLevel >= st.from and playerLevel <= st.to)
+            local isPassed = (playerLevel > st.to)
+            local lvlRange = (st.from == st.to) and ("Lvl " .. st.from) or ("Lvl " .. st.from .. "-" .. st.to)
+
+            local row = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+            row:SetPoint("TOPLEFT", 8, y)
+            row:SetSize(width - 18, 26)
+            row:SetBackdrop(FLAT_BG)
+
+            local badgeCol
+            if isNow then
+                row:SetBackdropColor(0.22, 0.16, 0.04, 0.96)
+                row:SetBackdropBorderColor(1.0, 0.80, 0.15, 1)
+                badgeCol = "|cffffd100" .. NS.L("TAG_NOW") .. "|r "
+            elseif isPassed then
+                row:SetBackdropColor(0.06, 0.08, 0.065, 0.72)
+                row:SetBackdropBorderColor(0.18, 0.30, 0.20, 0.75)
+                badgeCol = "|cff66bb6a" .. NS.L("TAG_OK") .. "|r "
+            else
+                row:SetBackdropColor(COL.cardBg[1], COL.cardBg[2], COL.cardBg[3], 0.92)
+                row:SetBackdropBorderColor(0.20, 0.18, 0.24, 0.90)
+                badgeCol = ""
+            end
+
+            local ic = row:CreateTexture(nil, "ARTWORK")
+            ic:SetSize(18, 18)
+            ic:SetPoint("LEFT", 6, 0)
+            ic:SetTexture(GetTalentIconSafe(st.icon, st.name))
+            ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            if isPassed then ic:SetAlpha(0.6) end
+
+            local lvlFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            lvlFS:SetPoint("LEFT", ic, "RIGHT", 6, 0)
+            lvlFS:SetWidth(68)
+            lvlFS:SetJustifyH("LEFT")
+            lvlFS:SetText((isNow and "|cffffd100" or (isPassed and "|cff66bb6a" or "|cff90caf9")) .. lvlRange .. "|r")
+
+            local nameFS = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            nameFS:SetPoint("LEFT", lvlFS, "RIGHT", 4, 0)
+            nameFS:SetWidth(width - 176)
+            nameFS:SetJustifyH("LEFT")
+            nameFS:SetText(badgeCol .. (isPassed and "|cff999999" or "|cffffffff") .. st.name .. "|r")
+
+            local rankFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rankFS:SetPoint("RIGHT", -8, 0)
+            rankFS:SetText("|cffffc857" .. st.rank .. "|r")
+
+            y = y - 29
+        end
+        y = y - 8
+    end
+
+    -- 3. Export String Card
     local card = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
     card:SetPoint("TOPLEFT", 8, y)
     card:SetSize(width - 18, 102)
@@ -1757,7 +1886,166 @@ function NS.BuildUI()
     CreateHUD()
     CreateAlertBanner()
     CreateMinimapButton()
+    if NS.InitTalentWindowDock then NS.InitTalentWindowDock() end
     NS.RefreshUI()
+end
+
+-- ============================================================
+-- IN-GAME TALENT WINDOW DOCKED ADVISOR (Hooks Blizzard Talent Frame!)
+-- ============================================================
+local talentDock, talentDockRows = nil, {}
+
+local function RefreshTalentDock()
+    if not talentDock or not talentDock:IsShown() then return end
+
+    for _, r in ipairs(talentDockRows) do
+        r:Hide()
+        r:SetParent(nil)
+    end
+    wipe(talentDockRows)
+
+    local variant = NS.GetActiveVariant()
+    local tPath = NS.GetActiveTalentPath and NS.GetActiveTalentPath()
+    local _, _, playerLevel = NS.GetPlayerInfo()
+
+    talentDock.titleFS:SetText("|cffff8c00" .. NS.L("TALENT_DOCK_TITLE") .. "|r")
+    if not tPath or not tPath.steps or #tPath.steps == 0 then
+        talentDock.subFS:SetText("|cffaaaaaa" .. (variant and variant.name or "") .. "|r")
+        talentDock:SetHeight(64)
+        return
+    end
+
+    talentDock.subFS:SetText("|cffffc857" .. (variant and variant.name or "") .. "|r\n|cffaaaaaa" .. (tPath.split or "") .. "|r")
+
+    -- Find starting step index at or after player's current level
+    local startIdx = 1
+    local targetLvl = math.max(10, playerLevel)
+    for i, st in ipairs(tPath.steps) do
+        if targetLvl <= st.to then
+            startIdx = i
+            break
+        end
+    end
+
+    local y = -56
+    local maxShow = math.min(#tPath.steps, startIdx + 7)
+    for i = startIdx, maxShow do
+        local st = tPath.steps[i]
+        local isNow = (i == startIdx)
+        local lvlRange = (st.from == st.to) and ("Lvl " .. st.from) or ("Lvl " .. st.from .. "-" .. st.to)
+
+        local row = CreateFrame("Frame", nil, talentDock, "BackdropTemplate")
+        row:SetPoint("TOPLEFT", 10, y)
+        row:SetSize(228, isNow and 42 or 26)
+        row:SetBackdrop(FLAT_BG)
+        table.insert(talentDockRows, row)
+
+        if isNow then
+            row:SetBackdropColor(0.22, 0.15, 0.04, 0.98)
+            row:SetBackdropBorderColor(1.0, 0.80, 0.15, 1)
+        else
+            row:SetBackdropColor(0.08, 0.07, 0.095, 0.92)
+            row:SetBackdropBorderColor(0.24, 0.21, 0.28, 0.9)
+        end
+
+        local ic = row:CreateTexture(nil, "ARTWORK")
+        ic:SetSize(isNow and 28 or 18, isNow and 28 or 18)
+        ic:SetPoint("LEFT", 6, 0)
+        ic:SetTexture(GetTalentIconSafe(st.icon, st.name))
+        ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+        if isNow then
+            local hdr = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            hdr:SetPoint("TOPLEFT", ic, "TOPRIGHT", 7, -2)
+            hdr:SetText("|cff2ee58a" .. string.format(NS.L("TALENT_DOCK_NEXT"), playerLevel) .. "|r")
+
+            local nm = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            nm:SetPoint("TOPLEFT", hdr, "BOTTOMLEFT", 0, -2)
+            nm:SetWidth(182)
+            nm:SetJustifyH("LEFT")
+            nm:SetText("|cffffffff" .. st.name .. "|r |cffffc857(" .. st.rank .. ")|r")
+        else
+            local nm = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            nm:SetPoint("LEFT", ic, "RIGHT", 6, 0)
+            nm:SetWidth(148)
+            nm:SetJustifyH("LEFT")
+            nm:SetText("|cff90caf9" .. lvlRange .. "|r " .. st.name)
+
+            local rk = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rk:SetPoint("RIGHT", -6, 0)
+            rk:SetText("|cffffc857" .. st.rank .. "|r")
+        end
+
+        y = y - (isNow and 48 or 29)
+    end
+
+    talentDock:SetHeight(math.abs(y) + 10)
+end
+
+local function AttachToTalentFrame(blizzFrame)
+    if not blizzFrame or blizzFrame._dacHooked then return end
+    blizzFrame._dacHooked = true
+
+    if not talentDock then
+        talentDock = CreateFrame("Frame", "DungeonAnarchistsCookbookTalentDock", blizzFrame, "BackdropTemplate")
+        talentDock:SetSize(248, 280)
+        talentDock:SetBackdrop(TOME_BG)
+        talentDock:SetBackdropColor(0.06, 0.05, 0.07, 0.96)
+        talentDock:SetFrameStrata("HIGH")
+
+        talentDock.titleFS = talentDock:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        talentDock.titleFS:SetPoint("TOPLEFT", 12, -12)
+
+        talentDock.subFS = talentDock:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        talentDock.subFS:SetPoint("TOPLEFT", 12, -28)
+        talentDock.subFS:SetWidth(220)
+        talentDock.subFS:SetJustifyH("LEFT")
+
+        local closeD = CreatePillButton(talentDock, "x", 18, 18, function() talentDock:Hide() end)
+        closeD:SetPoint("TOPRIGHT", -10, -10)
+    end
+
+    talentDock:SetParent(blizzFrame)
+    talentDock:ClearAllPoints()
+    talentDock:SetPoint("TOPLEFT", blizzFrame, "TOPRIGHT", 4, -12)
+
+    blizzFrame:HookScript("OnShow", function()
+        talentDock:Show()
+        RefreshTalentDock()
+    end)
+    blizzFrame:HookScript("OnHide", function()
+        talentDock:Hide()
+    end)
+
+    if blizzFrame:IsShown() then
+        talentDock:Show()
+        RefreshTalentDock()
+    end
+end
+
+function NS.InitTalentWindowDock()
+    local function TryAttach()
+        if PlayerTalentFrame then AttachToTalentFrame(PlayerTalentFrame) end
+        if ClassTalentFrame then AttachToTalentFrame(ClassTalentFrame) end
+        if PlayerSpellsFrame then AttachToTalentFrame(PlayerSpellsFrame) end
+    end
+
+    TryAttach()
+
+    local dockWatcher = CreateFrame("Frame")
+    pcall(dockWatcher.RegisterEvent, dockWatcher, "ADDON_LOADED")
+    pcall(dockWatcher.RegisterEvent, dockWatcher, "PLAYER_LEVEL_UP")
+    pcall(dockWatcher.RegisterEvent, dockWatcher, "CHARACTER_POINTS_CHANGED")
+    pcall(dockWatcher.RegisterEvent, dockWatcher, "PLAYER_TALENT_UPDATE")
+    dockWatcher:SetScript("OnEvent", function(self, event, arg1)
+        if event == "ADDON_LOADED" then
+            if arg1 == "Blizzard_TalentUI" or arg1 == "Blizzard_ClassTalentUI" or arg1 == "Blizzard_PlayerSpells" then
+                C_Timer.After(0.1, TryAttach)
+            end
+        else
+            RefreshTalentDock()
+        end
+    end)
 end
 
 function NS.ToggleMainFrame()
