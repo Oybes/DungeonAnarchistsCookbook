@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.0.0"
+NS.Version = "1.1.0"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
@@ -161,6 +161,18 @@ function NS.GetActiveVariant()
         if NS.DB then NS.DB.variantIndex = 1 end
     end
     return mData.variants[idx], idx
+end
+
+function NS.GetActiveTalentPath()
+    if not NS.TalentPaths then return nil end
+    local _, mode, classToken = NS.GetActiveModeData()
+    local variant = NS.GetActiveVariant()
+    if not classToken or not mode or not variant then return nil end
+    local cPaths = NS.TalentPaths[classToken]
+    if not cPaths then return nil end
+    local mPaths = cPaths[mode] or cPaths.leveling
+    if not mPaths then return nil end
+    return mPaths[variant.name] or mPaths["Default"]
 end
 
 function NS.GetMilestonesForLevel(classToken, targetLevel)
