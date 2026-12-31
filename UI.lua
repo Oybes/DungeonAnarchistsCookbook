@@ -983,14 +983,141 @@ local function RenderAchievementsTab(parent, width)
 end
 
 -- ============================================================
+-- TAB 5: DUNGEON CHASE GEAR & WOW: FOREVER CAMPFIRE
+-- ============================================================
+local function RenderGearTab(parent, classToken, variant, width)
+    local y = -8
+    local _, _, playerLevel = NS.GetPlayerInfo()
+    local cGear = NS.GearData and NS.GearData[classToken]
+    local vGear = nil
+    if cGear then
+        if variant and cGear[variant.name] then
+            vGear = cGear[variant.name]
+        else
+            for _, v in pairs(cGear) do vGear = v break end
+        end
+    end
+
+    -- 1. Recommended Campfire Professions
+    if vGear and vGear.campfire and #vGear.campfire > 0 then
+        local cCard = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+        cCard:SetPoint("TOPLEFT", 8, y)
+        cCard:SetWidth(width - 18)
+        cCard:SetBackdrop(FLAT_BG)
+        cCard:SetBackdropColor(0.14, 0.09, 0.05, 0.96)
+        cCard:SetBackdropBorderColor(COL.ember[1] * 0.85, COL.ember[2] * 0.85, COL.ember[3] * 0.85, 1)
+
+        local cy = -10
+        local hdr = cCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        hdr:SetPoint("TOPLEFT", 12, cy)
+        hdr:SetText("|cffff8c00" .. NS.L("GEAR_CAMP_REC_HDR") .. "|r")
+        cy = cy - 20
+
+        for _, line in ipairs(vGear.campfire) do
+            local fs = cCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetPoint("TOPLEFT", 14, cy)
+            fs:SetWidth(width - 46)
+            fs:SetJustifyH("LEFT")
+            if #line < 24 then
+                fs:SetText("|cffffd100• " .. line .. "|r")
+            else
+                fs:SetTextColor(0.88, 0.85, 0.80)
+                fs:SetText("   " .. line)
+            end
+            cy = cy - (fs:GetStringHeight() + 5)
+        end
+
+        local ch = math.abs(cy) + 8
+        cCard:SetHeight(ch)
+        y = y - (ch + 10)
+    end
+
+    -- 2. Dungeon Chase Gear (By Level Range)
+    if vGear and vGear.dungeons and #vGear.dungeons > 0 then
+        local dHdr = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+        dHdr:SetPoint("TOPLEFT", 10, y)
+        dHdr:SetText("|cffffc857" .. NS.L("GEAR_DUNGEONS_HDR") .. "|r")
+        y = y - 20
+
+        for _, dg in ipairs(vGear.dungeons) do
+            local isNow = (playerLevel >= dg.min and playerLevel <= dg.max)
+            local isPassed = (playerLevel > dg.max)
+
+            local row = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+            row:SetPoint("TOPLEFT", 8, y)
+            row:SetWidth(width - 18)
+            row:SetBackdrop(FLAT_BG)
+
+            local tag = ""
+            if isNow then
+                row:SetBackdropColor(0.20, 0.14, 0.04, 0.96)
+                row:SetBackdropBorderColor(1.0, 0.80, 0.15, 1)
+                tag = "|cffffd100" .. NS.L("TAG_NOW") .. "|r "
+            elseif isPassed then
+                row:SetBackdropColor(0.06, 0.08, 0.065, 0.72)
+                row:SetBackdropBorderColor(0.18, 0.30, 0.20, 0.75)
+                tag = "|cff66bb6a" .. NS.L("TAG_OK") .. "|r "
+            else
+                row:SetBackdropColor(COL.cardBg[1], COL.cardBg[2], COL.cardBg[3], 0.94)
+                row:SetBackdropBorderColor(COL.border[1], COL.border[2], COL.border[3], 0.95)
+            end
+
+            local titleFS = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            titleFS:SetPoint("TOPLEFT", 10, -8)
+            titleFS:SetWidth(width - 38)
+            titleFS:SetJustifyH("LEFT")
+            titleFS:SetText(string.format("%s|cff90caf9[Lvl %s]|r  |cffffffff%s|r", tag, dg.range, dg.name))
+
+            local itemsFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            itemsFS:SetPoint("TOPLEFT", titleFS, "BOTTOMLEFT", 0, -4)
+            itemsFS:SetWidth(width - 38)
+            itemsFS:SetJustifyH("LEFT")
+            itemsFS:SetTextColor(isPassed and 0.60 or 0.88, isPassed and 0.64 or 0.84, isPassed and 0.60 or 0.74)
+            itemsFS:SetText(dg.items)
+
+            local rh = 20 + titleFS:GetStringHeight() + itemsFS:GetStringHeight()
+            row:SetHeight(math.max(40, rh))
+            y = y - (row:GetHeight() + 5)
+        end
+        y = y - 8
+    end
+
+    -- 3. Full Campfire Reference Table
+    if NS.CampfireReference then
+        local rHdr = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+        rHdr:SetPoint("TOPLEFT", 10, y)
+        rHdr:SetText("|cff66e0ff" .. NS.L("GEAR_CAMP_REF_HDR") .. "|r")
+        y = y - 20
+
+        for _, cr in ipairs(NS.CampfireReference) do
+            local row = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+            row:SetPoint("TOPLEFT", 8, y)
+            row:SetSize(width - 18, 22)
+            row:SetBackdrop(FLAT_BG)
+            row:SetBackdropColor(0.08, 0.07, 0.06, 0.88)
+            row:SetBackdropBorderColor(0.22, 0.18, 0.14, 0.85)
+
+            local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetPoint("LEFT", 8, 0)
+            fs:SetWidth(width - 34)
+            fs:SetJustifyH("LEFT")
+            fs:SetText(string.format("|cffffc857%s|r (%s) — |cffd0ccc4%s|r", cr.prof, cr.feature, cr.buff))
+            y = y - 25
+        end
+    end
+
+    return math.abs(y) + 16
+end
+
+-- ============================================================
 -- DYNAMIC ROTATION FLOW HUD (Live Cooldowns, Known Spells & Missing Alerts!)
 -- ============================================================
 local hudWidgets = {}
 local hudSlots = {}
-local hudMissingBar, hudMissingFS, hudModeBtn
+local hudMissingBar, hudMissingFS, hudModeBtn, hudSecBtn
 local hudMainNameFS, hudMainHintFS, hudPhaseFS
 local keybindPopup, kbEditBox, kbTitleFS, kbTargetSpell
-local hudScaleLabel, kbToggleBtn
+local hudScaleLabel, kbToggleBtn, combatToggleBtn
 
 function NS.SetHUDScale(newScale)
     if not NS.DB then return end
@@ -1105,9 +1232,19 @@ local function SetFlowElementsVisible(show)
     end
 end
 
+local function ShouldShowHUDNow()
+    if not NS.DB or not NS.DB.showHUD then return false end
+    if not NS.DB.hudCombatOnly then return true end
+    if UnitAffectingCombat and UnitAffectingCombat("player") then return true end
+    if UnitExists("target") and not UnitIsDead("target") and UnitCanAttack("player", "target") then
+        return true
+    end
+    return false
+end
+
 local function RefreshHUD()
     if not hudFrame then return end
-    if not NS.DB or not NS.DB.showHUD then
+    if not ShouldShowHUDNow() then
         hudFrame:Hide()
         return
     end
@@ -1129,7 +1266,7 @@ local function RefreshHUD()
         SetFlowElementsVisible(false)
         if hudMissingBar then hudMissingBar:Hide() end
         hudFrame.titleFS:SetText("|cffffc857Cookbook HUD|r — Ingen data")
-        hudFrame:SetSize(290, 56)
+        hudFrame:SetSize(236, 56)
         return
     end
 
@@ -1139,11 +1276,18 @@ local function RefreshHUD()
         NS.DB.hudSectionIndex = 1
     end
     local sec = variant.rotations[secIdx]
-    hudFrame.titleFS:SetText(string.format("|cffffc857%s|r |cffaaaaaa(%d/%d)|r", sec.title or variant.name, secIdx, #variant.rotations))
+    hudFrame.titleFS:SetText(string.format("|cffffc857%s|r", sec.title or variant.name))
+    if hudSecBtn then
+        local shortLbl = NS.GetShortSectionLabel and NS.GetShortSectionLabel(sec.title, secIdx, #variant.rotations) or ">"
+        hudSecBtn.label:SetText(shortLbl)
+        SetPillActive(hudSecBtn, shortLbl == "AoE", 0.88, 0.34, 0.14)
+    end
 
-    -- Evaluate live rotation flow
+    -- Evaluate live rotation flow + reminders
     local flow = NS.EvaluateRotationFlow and NS.EvaluateRotationFlow(variant, secIdx) or { queue = {}, missingUnlocked = {} }
     local missing = flow.missingUnlocked or {}
+    local unspentPts = NS.GetUnspentTalentPoints and NS.GetUnspentTalentPoints() or 0
+    local buffReminders = NS.GetMissingClassReminders and NS.GetMissingClassReminders() or {}
 
     if hudMode == "flow" then
         ClearHudListWidgets()
@@ -1228,19 +1372,41 @@ local function RefreshHUD()
             hudMainHintFS:SetText("|cffaaaaaa" .. NS.L("CHECK_TRAINER") .. "|r")
         end
 
-        local baseH = 114
+        local baseH = 118
         if #missing > 0 then
             local mNames = {}
             for idx, m in ipairs(missing) do
                 if idx <= 1 then table.insert(mNames, m.spell .. " (Lvl " .. m.reqLevel .. ")") end
             end
             local more = (#missing > 1) and (" +" .. (#missing - 1)) or ""
+            hudMissingBar:SetBackdropColor(0.28, 0.07, 0.07, 0.95)
+            hudMissingBar:SetBackdropBorderColor(0.90, 0.30, 0.25, 1)
             hudMissingFS:SetText("|cffff6b6b" .. NS.L("MISSING_SHORT") .. "|r |cffffd100" .. table.concat(mNames, ", ") .. more .. "|r")
             hudMissingBar:ClearAllPoints()
-            hudMissingBar:SetPoint("BOTTOMLEFT", 8, 7)
-            hudMissingBar:SetPoint("BOTTOMRIGHT", -8, 7)
+            hudMissingBar:SetPoint("BOTTOMLEFT", 8, 8)
+            hudMissingBar:SetPoint("BOTTOMRIGHT", -8, 8)
             hudMissingBar:Show()
             hudMissingBar.missingList = missing
+            baseH = baseH + 26
+        elseif unspentPts > 0 then
+            hudMissingBar:SetBackdropColor(0.22, 0.16, 0.04, 0.95)
+            hudMissingBar:SetBackdropBorderColor(1.0, 0.80, 0.15, 1)
+            hudMissingFS:SetText("|cffffd100* " .. string.format(NS.L("UNSPENT_TALENTS"), unspentPts) .. "|r")
+            hudMissingBar:ClearAllPoints()
+            hudMissingBar:SetPoint("BOTTOMLEFT", 8, 8)
+            hudMissingBar:SetPoint("BOTTOMRIGHT", -8, 8)
+            hudMissingBar:Show()
+            hudMissingBar.missingList = nil
+            baseH = baseH + 26
+        elseif #buffReminders > 0 then
+            hudMissingBar:SetBackdropColor(0.18, 0.12, 0.04, 0.95)
+            hudMissingBar:SetBackdropBorderColor(0.88, 0.56, 0.15, 1)
+            hudMissingFS:SetText("|cffffb74d! " .. NS.L("MISSING_BUFF") .. "|r |cffffffff" .. table.concat(buffReminders, ", ") .. "|r")
+            hudMissingBar:ClearAllPoints()
+            hudMissingBar:SetPoint("BOTTOMLEFT", 8, 8)
+            hudMissingBar:SetPoint("BOTTOMRIGHT", -8, 8)
+            hudMissingBar:Show()
+            hudMissingBar.missingList = nil
             baseH = baseH + 26
         else
             hudMissingBar:Hide()
@@ -1372,20 +1538,16 @@ local function CreateHUD()
     end)
     closeBtn:SetPoint("TOPRIGHT", -6, -6)
 
-    local nextBtn = CreatePillButton(hudFrame, ">", 18, 18, function()
-        local variant = NS.GetActiveVariant()
-        if variant and variant.rotations and #variant.rotations > 1 then
-            NS.DB.hudSectionIndex = (NS.DB.hudSectionIndex % #variant.rotations) + 1
-            RefreshHUD()
-        end
+    hudSecBtn = CreatePillButton(hudFrame, "ST", 30, 18, function()
+        if NS.CycleRotationSection then NS.CycleRotationSection() end
     end)
-    nextBtn:SetPoint("RIGHT", closeBtn, "LEFT", -3, 0)
+    hudSecBtn:SetPoint("RIGHT", closeBtn, "LEFT", -3, 0)
 
-    hudModeBtn = CreatePillButton(hudFrame, "Flow", 40, 18, function()
+    hudModeBtn = CreatePillButton(hudFrame, "Flow", 38, 18, function()
         NS.DB.hudMode = (NS.DB.hudMode == "flow") and "list" or "flow"
         RefreshHUD()
     end)
-    hudModeBtn:SetPoint("RIGHT", nextBtn, "LEFT", -3, 0)
+    hudModeBtn:SetPoint("RIGHT", hudSecBtn, "LEFT", -3, 0)
 
     -- Create Flow Slots: Slot 1 (BIG 48x48) + Arrow + Slots 2..4 (36x36)
     local function MakeSlot(size, x, y)
@@ -1495,14 +1657,20 @@ local function CreateHUD()
         end
     end)
 
-    -- Instant event triggers for snappy response
-    hudFrame:RegisterEvent("SPELL_UPDATE_COOLDOWN")
-    hudFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
-    hudFrame:RegisterEvent("UNIT_AURA")
-    hudFrame:SetScript("OnEvent", function(self, event, unit)
-        if not self:IsShown() then return end
+    -- Instant event triggers + separate combat/target visibility watcher (wakes HUD when hidden!)
+    local hudVisWatcher = CreateFrame("Frame")
+    pcall(hudVisWatcher.RegisterEvent, hudVisWatcher, "PLAYER_REGEN_DISABLED")
+    pcall(hudVisWatcher.RegisterEvent, hudVisWatcher, "PLAYER_REGEN_ENABLED")
+    pcall(hudVisWatcher.RegisterEvent, hudVisWatcher, "PLAYER_TARGET_CHANGED")
+    pcall(hudVisWatcher.RegisterEvent, hudVisWatcher, "SPELL_UPDATE_COOLDOWN")
+    pcall(hudVisWatcher.RegisterEvent, hudVisWatcher, "UNIT_AURA")
+    pcall(hudVisWatcher.RegisterEvent, hudVisWatcher, "CHARACTER_POINTS_CHANGED")
+    hudVisWatcher:SetScript("OnEvent", function(self, event, unit)
         if event == "UNIT_AURA" and unit ~= "player" and unit ~= "target" then return end
         RefreshHUD()
+        if event == "CHARACTER_POINTS_CHANGED" and mainFrame and mainFrame:IsShown() and NS.RefreshUI then
+            NS.RefreshUI()
+        end
     end)
 
     hudFrame:Hide()
@@ -1734,6 +1902,10 @@ function NS.RefreshUI()
     SetPillActive(modeBtnLev, mode == "leveling", 0.15, 0.68, 0.98)
     SetPillActive(modeBtnEnd, mode == "endgame", 0.88, 0.36, 0.16)
     SetPillActive(hudToggleBtn, NS.DB.showHUD == true, 0.20, 0.80, 0.45)
+    if combatToggleBtn then
+        combatToggleBtn.label:SetText(NS.DB.hudCombatOnly and NS.L("COMBAT_HUD_ON") or NS.L("COMBAT_HUD_OFF"))
+        SetPillActive(combatToggleBtn, NS.DB.hudCombatOnly == true, 0.88, 0.36, 0.16)
+    end
 
     -- Rebuild variant buttons dynamically (auto-wraps cleanly, shifts tabs below!)
     for _, vb in ipairs(variantButtons) do
@@ -1765,31 +1937,37 @@ function NS.RefreshUI()
         end
     end
 
-    -- Position tabs & scroll container dynamically below variant rows so nothing ever overlaps!
+    -- Position 5 tabs & scroll container dynamically below variant rows so nothing ever overlaps!
     local tabY = vy - 34
     tabButtons.rotation:ClearAllPoints()
     tabButtons.rotation:SetPoint("TOPLEFT", 18, tabY)
     tabButtons.talents:ClearAllPoints()
-    tabButtons.talents:SetPoint("LEFT", tabButtons.rotation, "RIGHT", 5, 0)
+    tabButtons.talents:SetPoint("LEFT", tabButtons.rotation, "RIGHT", 4, 0)
+    tabButtons.gear:ClearAllPoints()
+    tabButtons.gear:SetPoint("LEFT", tabButtons.talents, "RIGHT", 4, 0)
     tabButtons.milestones:ClearAllPoints()
-    tabButtons.milestones:SetPoint("LEFT", tabButtons.talents, "RIGHT", 5, 0)
+    tabButtons.milestones:SetPoint("LEFT", tabButtons.gear, "RIGHT", 4, 0)
     tabButtons.achievements:ClearAllPoints()
-    tabButtons.achievements:SetPoint("LEFT", tabButtons.milestones, "RIGHT", 5, 0)
+    tabButtons.achievements:SetPoint("LEFT", tabButtons.milestones, "RIGHT", 4, 0)
 
     scrollContainer:ClearAllPoints()
     scrollContainer:SetPoint("TOPLEFT", 18, tabY - 32)
     scrollContainer:SetPoint("BOTTOMRIGHT", -18, 34)
 
-    -- Update Tabs
+    -- Update Tabs (including Unspent Talent Points badge!)
+    local unspentPts = NS.GetUnspentTalentPoints and NS.GetUnspentTalentPoints() or 0
+    tabButtons.talents.label:SetText((unspentPts > 0 and classToken == playerClass) and (NS.L("TAB_TALENTS") .. " |cffffd100(" .. unspentPts .. "!)|r") or NS.L("TAB_TALENTS"))
+    tabButtons.gear.label:SetText(NS.L("TAB_GEAR"))
+
     local activeMilestones = NS.GetMilestonesForLevel(classToken, playerLevel)
     local msTitle = (#activeMilestones > 0 and classToken == playerClass)
-        and ("Milestones |cffffd100(" .. #activeMilestones .. ")|r")
-        or "Milestones"
+        and (NS.L("TAB_MILESTONES") .. " |cffffd100(" .. #activeMilestones .. ")|r")
+        or NS.L("TAB_MILESTONES")
     tabButtons.milestones.label:SetText(msTitle)
 
     if NS.GetAchievementCounts then
         local uCnt, tCnt = NS.GetAchievementCounts()
-        tabButtons.achievements.label:SetText(string.format("AI Ach (%d/%d)", uCnt, tCnt))
+        tabButtons.achievements.label:SetText(string.format("%s (%d/%d)", NS.L("TAB_ACHIEVEMENTS"), uCnt, tCnt))
     end
 
     for key, tb in pairs(tabButtons) do
@@ -1811,6 +1989,8 @@ function NS.RefreshUI()
         totalH = RenderRotationTab(contentChild, variant, contentW)
     elseif NS.DB.activeTab == "talents" then
         totalH = RenderTalentsTab(contentChild, variant, contentW)
+    elseif NS.DB.activeTab == "gear" then
+        totalH = RenderGearTab(contentChild, classToken, variant, contentW)
     elseif NS.DB.activeTab == "achievements" then
         totalH = RenderAchievementsTab(contentChild, contentW)
     else
@@ -1902,7 +2082,7 @@ function NS.BuildUI()
     langBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Top Control Row (y = -68)
-    modeBtnLev = CreatePillButton(mainFrame, "Leveling", 82, 22, function()
+    modeBtnLev = CreatePillButton(mainFrame, "Leveling", 70, 22, function()
         NS.DB.mode = "leveling"
         NS.DB.variantIndex = 1
         NS.DB.hudSectionIndex = 1
@@ -1910,15 +2090,15 @@ function NS.BuildUI()
     end)
     modeBtnLev:SetPoint("TOPLEFT", 18, -68)
 
-    modeBtnEnd = CreatePillButton(mainFrame, "Endgame", 82, 22, function()
+    modeBtnEnd = CreatePillButton(mainFrame, "Endgame", 70, 22, function()
         NS.DB.mode = "endgame"
         NS.DB.variantIndex = 1
         NS.DB.hudSectionIndex = 1
         NS.RefreshUI()
     end)
-    modeBtnEnd:SetPoint("LEFT", modeBtnLev, "RIGHT", 6, 0)
+    modeBtnEnd:SetPoint("LEFT", modeBtnLev, "RIGHT", 5, 0)
 
-    local prevCls = CreatePillButton(mainFrame, "<", 22, 22, function()
+    local prevCls = CreatePillButton(mainFrame, "<", 20, 22, function()
         local cur = NS.DB.viewClass
         local idx = 1
         for i, c in ipairs(NS.ClassOrder) do if c == cur then idx = i break end end
@@ -1929,14 +2109,14 @@ function NS.BuildUI()
         NS.DB.hudSectionIndex = 1
         NS.RefreshUI()
     end)
-    prevCls:SetPoint("LEFT", modeBtnEnd, "RIGHT", 18, 0)
+    prevCls:SetPoint("LEFT", modeBtnEnd, "RIGHT", 10, 0)
 
     classLabel = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    classLabel:SetPoint("LEFT", prevCls, "RIGHT", 6, 0)
-    classLabel:SetWidth(68)
+    classLabel:SetPoint("LEFT", prevCls, "RIGHT", 4, 0)
+    classLabel:SetWidth(64)
     classLabel:SetJustifyH("CENTER")
 
-    local nextCls = CreatePillButton(mainFrame, ">", 22, 22, function()
+    local nextCls = CreatePillButton(mainFrame, ">", 20, 22, function()
         local cur = NS.DB.viewClass
         local idx = 1
         for i, c in ipairs(NS.ClassOrder) do if c == cur then idx = i break end end
@@ -1946,9 +2126,9 @@ function NS.BuildUI()
         NS.DB.hudSectionIndex = 1
         NS.RefreshUI()
     end)
-    nextCls:SetPoint("LEFT", classLabel, "RIGHT", 6, 0)
+    nextCls:SetPoint("LEFT", classLabel, "RIGHT", 4, 0)
 
-    myClsBtn = CreatePillButton(mainFrame, NS.L("MY_CLASS"), 74, 22, function()
+    myClsBtn = CreatePillButton(mainFrame, NS.L("MY_CLASS"), 68, 22, function()
         NS.DB.viewClass = select(1, NS.GetPlayerInfo())
         NS.DB.variantIndex = 1
         NS.DB.hudSectionIndex = 1
@@ -1956,28 +2136,39 @@ function NS.BuildUI()
     end)
     myClsBtn:SetPoint("LEFT", nextCls, "RIGHT", 6, 0)
 
-    hudToggleBtn = CreatePillButton(mainFrame, "Mini HUD", 82, 22, function()
+    hudToggleBtn = CreatePillButton(mainFrame, "Mini HUD", 72, 22, function()
         NS.ToggleHUD()
     end)
     hudToggleBtn:SetPoint("TOPRIGHT", -18, -68)
 
-    -- Main Content Tabs (4 sleek tabs with WoW icons!)
-    local tabRot = CreatePillButton(mainFrame, "Rotation", 136, 26, function()
+    combatToggleBtn = CreatePillButton(mainFrame, NS.L("COMBAT_HUD_OFF"), 104, 22, function()
+        NS.DB.hudCombatOnly = not NS.DB.hudCombatOnly
+        NS.RefreshUI()
+    end)
+    combatToggleBtn:SetPoint("RIGHT", hudToggleBtn, "LEFT", -5, 0)
+
+    -- Main Content Tabs (5 sleek tabs with WoW icons!)
+    local tabRot = CreatePillButton(mainFrame, "Rotation", 108, 26, function()
         NS.DB.activeTab = "rotation"
         NS.RefreshUI()
     end, "Interface\\Icons\\Ability_DualWield")
 
-    local tabTal = CreatePillButton(mainFrame, "Talents", 136, 26, function()
+    local tabTal = CreatePillButton(mainFrame, "Talents", 116, 26, function()
         NS.DB.activeTab = "talents"
         NS.RefreshUI()
     end, "Interface\\Icons\\INV_Misc_Book_11")
 
-    local tabMil = CreatePillButton(mainFrame, "Milestones", 142, 26, function()
+    local tabGear = CreatePillButton(mainFrame, "Gear", 86, 26, function()
+        NS.DB.activeTab = "gear"
+        NS.RefreshUI()
+    end, "Interface\\Icons\\Spell_Fire_Fire")
+
+    local tabMil = CreatePillButton(mainFrame, "Milestones", 122, 26, function()
         NS.DB.activeTab = "milestones"
         NS.RefreshUI()
     end, "Interface\\Icons\\INV_Misc_Map_01")
 
-    local tabAch = CreatePillButton(mainFrame, "AI Ach", 145, 26, function()
+    local tabAch = CreatePillButton(mainFrame, "AI Ach", 126, 26, function()
         NS.DB.activeTab = "achievements"
         NS.RefreshUI()
     end, "Interface\\Icons\\INV_Crown_01")
@@ -1985,6 +2176,7 @@ function NS.BuildUI()
     tabButtons = {
         rotation = tabRot,
         talents = tabTal,
+        gear = tabGear,
         milestones = tabMil,
         achievements = tabAch,
     }
