@@ -18,18 +18,47 @@ local TOME_BG = {
     insets = { left = 5, right = 5, top = 5, bottom = 5 },
 }
 
-local COL = {
-    bg        = { 0.055, 0.047, 0.063, 0.97 }, -- Deep obsidian-leather
-    headerBg  = { 0.095, 0.072, 0.082, 1.00 }, -- Dark crimson-tinted leather
-    panelBg   = { 0.038, 0.033, 0.045, 0.96 }, -- Recessed inner tome page
-    cardBg    = { 0.085, 0.075, 0.095, 0.95 }, -- Card surface
-    cardHover = { 0.125, 0.110, 0.140, 0.98 },
-    gold      = { 0.88,  0.66,  0.24,  1.00 }, -- Antique cookbook gold
-    ember     = { 0.88,  0.34,  0.14,  1.00 }, -- Anarchist ember orange-red
-    border    = { 0.25,  0.21,  0.27,  1.00 },
-    muted     = { 0.65,  0.62,  0.68,  1.00 },
-    text      = { 0.93,  0.91,  0.88,  1.00 },
+local TOME_HUD_BG = {
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
+    tile = false,
+    edgeSize = 14,
+    insets = { left = 4, right = 4, top = 4, bottom = 4 },
 }
+
+local COL = {
+    bg        = { 0.075, 0.060, 0.048, 0.97 }, -- Rich warm dark leather
+    headerBg  = { 0.135, 0.095, 0.062, 1.00 }, -- Warm antique leather header
+    panelBg   = { 0.055, 0.045, 0.038, 0.96 }, -- Recessed dark parchment
+    cardBg    = { 0.105, 0.088, 0.072, 0.96 }, -- Warm dark card surface
+    cardHover = { 0.155, 0.128, 0.102, 0.98 },
+    gold      = { 0.90,  0.68,  0.26,  1.00 }, -- Antique cookbook gold
+    ember     = { 0.88,  0.34,  0.14,  1.00 }, -- Anarchist ember orange-red
+    crimson   = { 0.58,  0.12,  0.10,  1.00 }, -- Showcase crimson button fill
+    border    = { 0.34,  0.27,  0.18,  1.00 }, -- Warm bronze-gold border
+    muted     = { 0.72,  0.66,  0.58,  1.00 },
+    text      = { 0.95,  0.92,  0.86,  1.00 },
+}
+
+local function GetSpellCastTimeText(spellId, spellName)
+    local ms = nil
+    if C_Spell and C_Spell.GetSpellInfo then
+        local ok, info = pcall(C_Spell.GetSpellInfo, spellId and spellId > 0 and spellId or spellName)
+        if ok and info and type(info.castTime) == "number" then
+            ms = info.castTime
+        end
+    elseif GetSpellInfo then
+        local ok, _, _, _, ct = pcall(GetSpellInfo, spellId and spellId > 0 and spellId or spellName)
+        if ok and type(ct) == "number" then
+            ms = ct
+        end
+    end
+    if not ms or ms <= 0 then
+        return "Instant", 0.28
+    end
+    local sec = ms / 1000
+    return string.format("%.1fs", sec), math.min(1, sec / 3.0)
+end
 
 local mainFrame, contentChild, scrollFrame, scrollContainer
 local hudFrame
@@ -209,76 +238,125 @@ local function RenderRotationTab(parent, variant, width)
 
             y = y - 30
 
-            local function DrawSteps(label, steps, stripeR, stripeG, stripeB, hexCol)
+            local function DrawSteps(label, shortTag, steps, stripeR, stripeG, stripeB, hexCol, boxR, boxG, boxB)
                 if not steps or #steps == 0 then return end
 
-                local sub = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
-                sub:SetPoint("TOPLEFT", 12, y)
+                -- Grouped OPENER / LOOP Box (matching showcase_main.jpg 2-column card grid!)
+                local cols = 2
+                local padX = 8
+                local gapX = 8
+                local gapY = 8
+                local leftRibbonW = 24
+                local innerW = (width - 20) - leftRibbonW - (padX * 2)
+                local cardW = math.floor((innerW - gapX) / cols)
+                local cardH = 58
+                local numRows = math.ceil(#steps / cols)
+                local groupH = 26 + (numRows * cardH) + ((numRows - 1) * gapY) + 10
+
+                local groupBox = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+                groupBox:SetPoint("TOPLEFT", 8, y)
+                groupBox:SetSize(width - 18, groupH)
+                groupBox:SetBackdrop(FLAT_BG)
+                groupBox:SetBackdropColor(boxR, boxG, boxB, 0.42)
+                groupBox:SetBackdropBorderColor(stripeR * 0.75, stripeG * 0.75, stripeB * 0.75, 0.9)
+
+                -- Left Colored Accent Ribbon
+                local ribbon = groupBox:CreateTexture(nil, "OVERLAY")
+                ribbon:SetWidth(leftRibbonW)
+                ribbon:SetPoint("TOPLEFT", 1, -1)
+                ribbon:SetPoint("BOTTOMLEFT", 1, 1)
+                ribbon:SetColorTexture(stripeR * 0.35, stripeG * 0.35, stripeB * 0.35, 0.95)
+
+                local ribbonEdge = groupBox:CreateTexture(nil, "OVERLAY")
+                ribbonEdge:SetWidth(3)
+                ribbonEdge:SetPoint("TOPLEFT", 1, -1)
+                ribbonEdge:SetPoint("BOTTOMLEFT", 1, 1)
+                ribbonEdge:SetColorTexture(stripeR, stripeG, stripeB, 1)
+
+                -- Vertical stacked label inside ribbon
+                local vText = shortTag:gsub(".", "%1\n"):gsub("\n$", "")
+                local ribFS = groupBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                ribFS:SetPoint("CENTER", ribbon, "CENTER", 1, 0)
+                ribFS:SetJustifyH("CENTER")
+                ribFS:SetText(hexCol .. vText .. "|r")
+
+                local sub = groupBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                sub:SetPoint("TOPLEFT", leftRibbonW + padX, -6)
                 sub:SetText(hexCol .. label .. "|r")
-                y = y - 16
 
                 for i, st in ipairs(steps) do
-                    local row = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
-                    row:SetPoint("TOPLEFT", 10, y)
-                    row:SetWidth(width - 22)
-                    row:SetBackdrop(FLAT_BG)
-                    row:SetBackdropColor(COL.cardBg[1], COL.cardBg[2], COL.cardBg[3], COL.cardBg[4])
-                    row:SetBackdropBorderColor(0.22, 0.19, 0.25, 0.95)
-                    row.hoverBg = true
+                    local colIdx = (i - 1) % cols
+                    local rowIdx = math.floor((i - 1) / cols)
+                    local cx = leftRibbonW + padX + (colIdx * (cardW + gapX))
+                    local cy = -24 - (rowIdx * (cardH + gapY))
 
-                    -- Left color stripe
-                    local stripe = row:CreateTexture(nil, "OVERLAY")
-                    stripe:SetWidth(3)
-                    stripe:SetPoint("TOPLEFT", 1, -1)
-                    stripe:SetPoint("BOTTOMLEFT", 1, 1)
-                    stripe:SetColorTexture(stripeR, stripeG, stripeB, 0.9)
+                    local card = CreateFrame("Frame", nil, groupBox, "BackdropTemplate")
+                    card:SetPoint("TOPLEFT", cx, cy)
+                    card:SetSize(cardW, cardH)
+                    card:SetBackdrop(FLAT_BG)
+                    card:SetBackdropColor(COL.cardBg[1], COL.cardBg[2], COL.cardBg[3], COL.cardBg[4])
+                    card:SetBackdropBorderColor(COL.border[1], COL.border[2], COL.border[3], 0.95)
+                    card.hoverBg = true
 
-                    -- Framed Spell Icon
-                    local iconFrame = CreateFrame("Frame", nil, row, "BackdropTemplate")
-                    iconFrame:SetSize(30, 30)
-                    iconFrame:SetPoint("TOPLEFT", 10, -7)
+                    -- Framed 38x38 Spell Icon
+                    local iconFrame = CreateFrame("Frame", nil, card, "BackdropTemplate")
+                    iconFrame:SetSize(38, 38)
+                    iconFrame:SetPoint("LEFT", 8, 0)
                     iconFrame:SetBackdrop(FLAT_BG)
                     iconFrame:SetBackdropColor(0, 0, 0, 1)
-                    iconFrame:SetBackdropBorderColor(COL.gold[1] * 0.65, COL.gold[2] * 0.65, COL.gold[3] * 0.65, 1)
+                    iconFrame:SetBackdropBorderColor(COL.gold[1] * 0.85, COL.gold[2] * 0.85, COL.gold[3] * 0.85, 1)
 
                     local icon = iconFrame:CreateTexture(nil, "ARTWORK")
                     icon:SetPoint("TOPLEFT", 1, -1)
                     icon:SetPoint("BOTTOMRIGHT", -1, 1)
-                    icon:SetTexture(NS.GetSpellIcon(st.id))
+                    icon:SetTexture(NS.GetSpellIcon(st.id, st.spell))
                     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
-                    local titleStr = string.format("%s%d.|r  |cffffffff%s|r", hexCol, i, st.spell or "Ability")
-                    if st.hint and st.hint ~= "" then
-                        titleStr = titleStr .. "   |cff66e0ff[" .. st.hint .. "]|r"
-                    end
-
-                    local nameFS = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-                    nameFS:SetPoint("TOPLEFT", iconFrame, "TOPRIGHT", 10, -1)
-                    nameFS:SetWidth(width - 82)
+                    local nameFS = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                    nameFS:SetPoint("TOPLEFT", iconFrame, "TOPRIGHT", 8, -1)
+                    nameFS:SetWidth(cardW - 60)
                     nameFS:SetJustifyH("LEFT")
-                    nameFS:SetText(titleStr)
+                    nameFS:SetWordWrap(false)
+                    nameFS:SetText(string.format("%s%d.|r |cffffffff%s|r", hexCol, i, st.spell or "Ability"))
 
-                    local rowHeight = 44
-                    if st.desc and st.desc ~= "" then
-                        local descFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                        descFS:SetPoint("TOPLEFT", nameFS, "BOTTOMLEFT", 0, -3)
-                        descFS:SetWidth(width - 82)
-                        descFS:SetJustifyH("LEFT")
-                        descFS:SetTextColor(0.80, 0.78, 0.76)
-                        descFS:SetText(st.desc)
-                        rowHeight = math.max(44, 28 + descFS:GetStringHeight() + 8)
-                    end
+                    local hintText = (st.hint and st.hint ~= "") and ("(" .. st.hint .. ")") or ((st.desc and st.desc ~= "") and st.desc or "")
+                    local subFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    subFS:SetPoint("TOPLEFT", nameFS, "BOTTOMLEFT", 0, -2)
+                    subFS:SetWidth(cardW - 60)
+                    subFS:SetJustifyH("LEFT")
+                    subFS:SetWordWrap(false)
+                    subFS:SetTextColor(0.76, 0.72, 0.66)
+                    subFS:SetText(hintText)
 
-                    row:SetHeight(rowHeight)
-                    AttachSpellTooltip(row, st.id, st.spell, st.desc)
-                    y = y - (rowHeight + 4)
+                    -- Cast-time bar at bottom of card (matching showcase_main.jpg!)
+                    local ctText, ctPct = GetSpellCastTimeText(st.id, st.spell)
+                    local barBg = CreateFrame("Frame", nil, card, "BackdropTemplate")
+                    barBg:SetSize(cardW - 96, 6)
+                    barBg:SetPoint("BOTTOMLEFT", iconFrame, "BOTTOMRIGHT", 8, 2)
+                    barBg:SetBackdrop(FLAT_BG)
+                    barBg:SetBackdropColor(0.04, 0.035, 0.03, 1)
+                    barBg:SetBackdropBorderColor(0.24, 0.20, 0.16, 1)
+
+                    local barFill = barBg:CreateTexture(nil, "ARTWORK")
+                    barFill:SetPoint("TOPLEFT", 1, -1)
+                    barFill:SetPoint("BOTTOMLEFT", 1, 1)
+                    barFill:SetWidth(math.max(6, (cardW - 98) * ctPct))
+                    barFill:SetColorTexture(stripeR, stripeG, stripeB, 0.85)
+
+                    local ctFS = card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+                    ctFS:SetPoint("LEFT", barBg, "RIGHT", 5, 0)
+                    ctFS:SetTextColor(0.80, 0.74, 0.64)
+                    ctFS:SetText(ctText)
+
+                    AttachSpellTooltip(card, st.id, st.spell, st.desc)
                 end
-                y = y - 6
+
+                y = y - (groupH + 8)
             end
 
-            DrawSteps(NS.L("OPENER_HDR"), sec.opener, 0.15, 0.85, 0.48, "|cff2ee58a")
-            DrawSteps(NS.L("LOOP_HDR"), sec.loop, 0.95, 0.62, 0.18, "|cffffb74d")
-            y = y - 6
+            DrawSteps(NS.L("OPENER_HDR"), "OPENER", sec.opener, 0.18, 0.86, 0.46, "|cff2ee58a", 0.06, 0.16, 0.09)
+            DrawSteps(NS.L("LOOP_HDR"), "LOOP", sec.loop, 0.94, 0.64, 0.18, "|cffffb74d", 0.16, 0.11, 0.05)
+            y = y - 4
         end
     end
 
@@ -1091,25 +1169,30 @@ local function RefreshHUD()
                     slot.icon:SetDesaturated(false)
                     slot.icon:SetAlpha(1)
                     if i == 1 then
-                        slot.frame:SetBackdropBorderColor(0.20, 0.92, 0.50, 1)
+                        slot.frame:SetBackdropBorderColor(0.20, 0.95, 0.48, 1)
+                        if slot.glow then slot.glow:Show() end
                     else
                         slot.frame:SetBackdropBorderColor(COL.gold[1] * 0.85, COL.gold[2] * 0.85, COL.gold[3] * 0.85, 1)
+                        if slot.glow then slot.glow:Hide() end
                     end
                     slot.cdFS:SetText("")
                 elseif entry.state == "cooldown" then
                     slot.icon:SetDesaturated(true)
                     slot.icon:SetAlpha(0.75)
                     slot.frame:SetBackdropBorderColor(0.45, 0.45, 0.55, 1)
+                    if slot.glow then slot.glow:Hide() end
                     slot.cdFS:SetText(string.format("|cffffd100%.1f|r", entry.cdLeft))
                 elseif entry.state == "deferred" then
                     slot.icon:SetDesaturated(false)
                     slot.icon:SetAlpha(0.8)
                     slot.frame:SetBackdropBorderColor(0.35, 0.65, 0.85, 0.9)
+                    if slot.glow then slot.glow:Hide() end
                     slot.cdFS:SetText("")
                 else
                     slot.icon:SetDesaturated(true)
                     slot.icon:SetAlpha(0.5)
                     slot.frame:SetBackdropBorderColor(0.75, 0.25, 0.25, 0.9)
+                    if slot.glow then slot.glow:Hide() end
                     slot.cdFS:SetText(entry.noMana and "|cff4da6ffOOM|r" or "")
                 end
 
@@ -1250,11 +1333,10 @@ NS.RefreshHUD = RefreshHUD
 
 local function CreateHUD()
     hudFrame = CreateFrame("Frame", "DungeonAnarchistsCookbookHUD", UIParent, "BackdropTemplate")
-    hudFrame:SetSize(232, 114)
+    hudFrame:SetSize(236, 118)
     RestoreFramePos("hud", hudFrame, "RIGHT", UIParent, "RIGHT", -30, 60)
-    hudFrame:SetBackdrop(FLAT_BG)
-    hudFrame:SetBackdropColor(0.04, 0.035, 0.05, 0.90)
-    hudFrame:SetBackdropBorderColor(COL.gold[1] * 0.65, COL.gold[2] * 0.65, COL.gold[3] * 0.65, 0.95)
+    hudFrame:SetBackdrop(TOME_HUD_BG)
+    hudFrame:SetBackdropColor(0.065, 0.052, 0.042, 0.94)
     hudFrame:SetMovable(true)
     hudFrame:EnableMouse(true)
     hudFrame:EnableMouseWheel(true)
@@ -1273,10 +1355,10 @@ local function CreateHUD()
     end)
 
     hudFrame.topBar = hudFrame:CreateTexture(nil, "OVERLAY")
-    hudFrame.topBar:SetHeight(3)
-    hudFrame.topBar:SetPoint("TOPLEFT", 1, -1)
-    hudFrame.topBar:SetPoint("TOPRIGHT", -1, -1)
-    hudFrame.topBar:SetColorTexture(COL.gold[1], COL.gold[2], COL.gold[3], 1)
+    hudFrame.topBar:SetHeight(2)
+    hudFrame.topBar:SetPoint("TOPLEFT", 5, -24)
+    hudFrame.topBar:SetPoint("TOPRIGHT", -5, -24)
+    hudFrame.topBar:SetColorTexture(COL.gold[1], COL.gold[2], COL.gold[3], 0.85)
 
     hudFrame.titleFS = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     hudFrame.titleFS:SetPoint("TOPLEFT", 10, -9)
@@ -1323,14 +1405,26 @@ local function CreateHUD()
         local cdFS = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         cdFS:SetPoint("CENTER", 0, 0)
 
-        -- Crisp outlined keybind text in top-right corner
+        -- Emerald outer glow for the big active Slot 1 (matching showcase_main.jpg!)
+        local glow = nil
+        if size >= 44 then
+            glow = f:CreateTexture(nil, "OVERLAY")
+            glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+            glow:SetBlendMode("ADD")
+            glow:SetVertexColor(0.18, 1.0, 0.45, 0.95)
+            glow:SetPoint("CENTER", f, "CENTER", 0, 0)
+            glow:SetSize(size * 1.65, size * 1.65)
+            glow:Hide()
+        end
+
+        -- Crisp outlined keybind text in top-left corner (matching showcase_main.jpg!)
         local kbFS = f:CreateFontString(nil, "OVERLAY")
         kbFS:SetFont(STANDARD_TEXT_FONT, size >= 44 and 12 or 10, "OUTLINE")
-        kbFS:SetPoint("TOPRIGHT", -3, -2)
-        kbFS:SetJustifyH("RIGHT")
+        kbFS:SetPoint("TOPLEFT", 3, -2)
+        kbFS:SetJustifyH("LEFT")
         kbFS:SetTextColor(1, 0.96, 0.80)
 
-        local slotObj = { frame = f, icon = ic, cdFS = cdFS, kbFS = kbFS, spellName = nil }
+        local slotObj = { frame = f, icon = ic, cdFS = cdFS, kbFS = kbFS, glow = glow, spellName = nil }
         f:SetScript("OnClick", function(_, button)
             if button == "RightButton" and slotObj.spellName then
                 OpenKeybindEditor(slotObj.spellName)
@@ -1473,13 +1567,15 @@ local function CreateAlertBanner()
     alertText:SetJustifyH("LEFT")
     alertText:SetTextColor(0.95, 0.93, 0.88)
 
+    -- Crimson bevel buttons matching showcase_achievements.jpg!
     local okBtn = CreatePillButton(alertFrame, NS.L("UNDERSTOOD"), 96, 24, function()
         alertFrame:Hide()
     end)
     okBtn:SetPoint("BOTTOMRIGHT", -16, 14)
+    SetPillActive(okBtn, true, COL.crimson[1] * 1.6, COL.crimson[2] * 1.6, COL.crimson[3] * 1.6)
     alertFrame.okBtn = okBtn
 
-    local openBtn = CreatePillButton(alertFrame, NS.L("OPEN_COOKBOOK"), 112, 24, function()
+    local openBtn = CreatePillButton(alertFrame, NS.L("OPEN_COOKBOOK"), 118, 24, function()
         alertFrame:Hide()
         NS.DB.activeTab = "milestones"
         if mainFrame then mainFrame:Show() end
