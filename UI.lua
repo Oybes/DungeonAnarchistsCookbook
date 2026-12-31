@@ -1,0 +1,1798 @@
+local _, NS = ...
+
+-- ============================================================
+-- PALETTE & BACKDROPS (Dark Leather-Bound Tome + Warm Gold/Ember)
+-- ============================================================
+local FLAT_BG = {
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 1,
+    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+}
+
+local TOME_BG = {
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
+    tile = false,
+    edgeSize = 20,
+    insets = { left = 5, right = 5, top = 5, bottom = 5 },
+}
+
+local COL = {
+    bg        = { 0.055, 0.047, 0.063, 0.97 }, -- Deep obsidian-leather
+    headerBg  = { 0.095, 0.072, 0.082, 1.00 }, -- Dark crimson-tinted leather
+    panelBg   = { 0.038, 0.033, 0.045, 0.96 }, -- Recessed inner tome page
+    cardBg    = { 0.085, 0.075, 0.095, 0.95 }, -- Card surface
+    cardHover = { 0.125, 0.110, 0.140, 0.98 },
+    gold      = { 0.88,  0.66,  0.24,  1.00 }, -- Antique cookbook gold
+    ember     = { 0.88,  0.34,  0.14,  1.00 }, -- Anarchist ember orange-red
+    border    = { 0.25,  0.21,  0.27,  1.00 },
+    muted     = { 0.65,  0.62,  0.68,  1.00 },
+    text      = { 0.93,  0.91,  0.88,  1.00 },
+}
+
+local mainFrame, contentChild, scrollFrame, scrollContainer
+local hudFrame
+local alertFrame, alertTitle, alertSub, alertText
+local minimapBtn
+local variantButtons = {}
+local tabButtons = {}
+local dynamicWidgets = {}
+local modeBtnLev, modeBtnEnd, classLabel, hudToggleBtn, alertCheckBtn, footerQuoteFS, headerGlow, langBtn, myClsBtn
+
+local function ClearDynamicWidgets()
+    for _, w in ipairs(dynamicWidgets) do
+        w:Hide()
+        w:SetParent(nil)
+    end
+    wipe(dynamicWidgets)
+end
+
+local function TrackWidget(w)
+    table.insert(dynamicWidgets, w)
+    return w
+end
+
+-- Safe spell tooltip helper
+local function AttachSpellTooltip(frame, spellId, spellName, descText)
+    frame:EnableMouse(true)
+    frame:SetScript("OnEnter", function(self)
+        if self.hoverBg then
+            self:SetBackdropColor(COL.cardHover[1], COL.cardHover[2], COL.cardHover[3], COL.cardHover[4])
+        end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        local shownSpell = false
+        if spellId and spellId > 0 then
+            local ok = pcall(GameTooltip.SetSpellByID, GameTooltip, spellId)
+            if ok and GameTooltip:NumLines() > 0 then
+                shownSpell = true
+            end
+        end
+        if not shownSpell then
+            GameTooltip:AddLine(spellName or "Ability", 1, 0.82, 0)
+        end
+        if descText and descText ~= "" then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine("Cookbook Note:", 1, 0.55, 0.15)
+            GameTooltip:AddLine(descText, 0.92, 0.90, 0.86, true)
+        end
+        GameTooltip:Show()
+    end)
+    frame:SetScript("OnLeave", function(self)
+        if self.hoverBg then
+            self:SetBackdropColor(COL.cardBg[1], COL.cardBg[2], COL.cardBg[3], COL.cardBg[4])
+        end
+        GameTooltip:Hide()
+    end)
+end
+
+-- Sleek pill/tome button with optional bottom accent indicator
+local function CreatePillButton(parent, text, width, height, onClick, iconPath)
+    local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    btn:SetSize(width, height)
+    btn:SetBackdrop(FLAT_BG)
+    btn:SetBackdropColor(0.11, 0.095, 0.125, 0.95)
+    btn:SetBackdropBorderColor(COL.border[1], COL.border[2], COL.border[3], 1)
+
+    local bar = btn:CreateTexture(nil, "OVERLAY")
+    bar:SetHeight(2)
+    bar:SetPoint("BOTTOMLEFT", 1, 1)
+    bar:SetPoint("BOTTOMRIGHT", -1, 1)
+    bar:SetColorTexture(COL.gold[1], COL.gold[2], COL.gold[3], 0)
+    btn.accentBar = bar
+
+    if iconPath then
+        local ic = btn:CreateTexture(nil, "ARTWORK")
+        ic:SetSize(15, 15)
+        ic:SetPoint("LEFT", 8, 0)
+        ic:SetTexture(iconPath)
+        ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        btn.icon = ic
+    end
+
+    local fs = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    if iconPath then
+        fs:SetPoint("LEFT", btn.icon, "RIGHT", 6, 0)
+        fs:SetPoint("RIGHT", -6, 0)
+        fs:SetJustifyH("CENTER")
+    else
+        fs:SetPoint("CENTER", 0, 0)
+    end
+    fs:SetText(text)
+    btn.label = fs
+
+    btn:SetScript("OnEnter", function(self)
+        if not self.isActive then
+            self:SetBackdropColor(0.17, 0.145, 0.195, 1)
+            self:SetBackdropBorderColor(COL.gold[1] * 0.7, COL.gold[2] * 0.7, COL.gold[3] * 0.7, 1)
+        end
+    end)
+    btn:SetScript("OnLeave", function(self)
+        if not self.isActive then
+            self:SetBackdropColor(0.11, 0.095, 0.125, 0.95)
+            self:SetBackdropBorderColor(COL.border[1], COL.border[2], COL.border[3], 1)
+        end
+    end)
+    if onClick then
+        btn:SetScript("OnClick", onClick)
+    end
+    return btn
+end
+
+local function SetPillActive(btn, active, r, g, b)
+    btn.isActive = active
+    r = r or COL.gold[1]
+    g = g or COL.gold[2]
+    b = b or COL.gold[3]
+    if active then
+        btn:SetBackdropColor(r * 0.22, g * 0.22, b * 0.22, 1)
+        btn:SetBackdropBorderColor(r * 0.85, g * 0.85, b * 0.85, 1)
+        btn.accentBar:SetColorTexture(r, g, b, 1)
+        btn.label:SetTextColor(1, 0.98, 0.92)
+    else
+        btn:SetBackdropColor(0.11, 0.095, 0.125, 0.95)
+        btn:SetBackdropBorderColor(COL.border[1], COL.border[2], COL.border[3], 1)
+        btn.accentBar:SetColorTexture(r, g, b, 0)
+        btn.label:SetTextColor(0.78, 0.75, 0.80)
+    end
+end
+
+-- ============================================================
+-- TAB 1: ROTATION (Hoverable Spell Cards + Accent Stripes)
+-- ============================================================
+local function RenderRotationTab(parent, variant, width)
+    local y = -8
+
+    if not variant then
+        local empty = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+        empty:SetPoint("TOPLEFT", 12, y)
+        empty:SetText("Ingen rotation fundet for denne variant.")
+        return 40
+    end
+
+    if variant.rotations and #variant.rotations > 0 then
+        for _, sec in ipairs(variant.rotations) do
+            -- Section header bar
+            local secBar = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+            secBar:SetPoint("TOPLEFT", 8, y)
+            secBar:SetSize(width - 18, 24)
+            secBar:SetBackdrop(FLAT_BG)
+            secBar:SetBackdropColor(0.12, 0.09, 0.10, 0.95)
+            secBar:SetBackdropBorderColor(COL.gold[1] * 0.55, COL.gold[2] * 0.55, COL.gold[3] * 0.55, 0.9)
+
+            local hdr = secBar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            hdr:SetPoint("LEFT", 10, 0)
+            hdr:SetText("|cffffc857" .. (sec.title or "Rotation") .. "|r")
+
+            local tipHint = secBar:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            tipHint:SetPoint("RIGHT", -10, 0)
+            tipHint:SetText(NS.L("HOVER_SPELLS"))
+
+            y = y - 30
+
+            local function DrawSteps(label, steps, stripeR, stripeG, stripeB, hexCol)
+                if not steps or #steps == 0 then return end
+
+                local sub = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
+                sub:SetPoint("TOPLEFT", 12, y)
+                sub:SetText(hexCol .. label .. "|r")
+                y = y - 16
+
+                for i, st in ipairs(steps) do
+                    local row = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+                    row:SetPoint("TOPLEFT", 10, y)
+                    row:SetWidth(width - 22)
+                    row:SetBackdrop(FLAT_BG)
+                    row:SetBackdropColor(COL.cardBg[1], COL.cardBg[2], COL.cardBg[3], COL.cardBg[4])
+                    row:SetBackdropBorderColor(0.22, 0.19, 0.25, 0.95)
+                    row.hoverBg = true
+
+                    -- Left color stripe
+                    local stripe = row:CreateTexture(nil, "OVERLAY")
+                    stripe:SetWidth(3)
+                    stripe:SetPoint("TOPLEFT", 1, -1)
+                    stripe:SetPoint("BOTTOMLEFT", 1, 1)
+                    stripe:SetColorTexture(stripeR, stripeG, stripeB, 0.9)
+
+                    -- Framed Spell Icon
+                    local iconFrame = CreateFrame("Frame", nil, row, "BackdropTemplate")
+                    iconFrame:SetSize(30, 30)
+                    iconFrame:SetPoint("TOPLEFT", 10, -7)
+                    iconFrame:SetBackdrop(FLAT_BG)
+                    iconFrame:SetBackdropColor(0, 0, 0, 1)
+                    iconFrame:SetBackdropBorderColor(COL.gold[1] * 0.65, COL.gold[2] * 0.65, COL.gold[3] * 0.65, 1)
+
+                    local icon = iconFrame:CreateTexture(nil, "ARTWORK")
+                    icon:SetPoint("TOPLEFT", 1, -1)
+                    icon:SetPoint("BOTTOMRIGHT", -1, 1)
+                    icon:SetTexture(NS.GetSpellIcon(st.id))
+                    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+                    local titleStr = string.format("%s%d.|r  |cffffffff%s|r", hexCol, i, st.spell or "Ability")
+                    if st.hint and st.hint ~= "" then
+                        titleStr = titleStr .. "   |cff66e0ff[" .. st.hint .. "]|r"
+                    end
+
+                    local nameFS = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                    nameFS:SetPoint("TOPLEFT", iconFrame, "TOPRIGHT", 10, -1)
+                    nameFS:SetWidth(width - 82)
+                    nameFS:SetJustifyH("LEFT")
+                    nameFS:SetText(titleStr)
+
+                    local rowHeight = 44
+                    if st.desc and st.desc ~= "" then
+                        local descFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                        descFS:SetPoint("TOPLEFT", nameFS, "BOTTOMLEFT", 0, -3)
+                        descFS:SetWidth(width - 82)
+                        descFS:SetJustifyH("LEFT")
+                        descFS:SetTextColor(0.80, 0.78, 0.76)
+                        descFS:SetText(st.desc)
+                        rowHeight = math.max(44, 28 + descFS:GetStringHeight() + 8)
+                    end
+
+                    row:SetHeight(rowHeight)
+                    AttachSpellTooltip(row, st.id, st.spell, st.desc)
+                    y = y - (rowHeight + 4)
+                end
+                y = y - 6
+            end
+
+            DrawSteps(NS.L("OPENER_HDR"), sec.opener, 0.15, 0.85, 0.48, "|cff2ee58a")
+            DrawSteps(NS.L("LOOP_HDR"), sec.loop, 0.95, 0.62, 0.18, "|cffffb74d")
+            y = y - 6
+        end
+    end
+
+    if variant.rotationNotes and #variant.rotationNotes > 0 then
+        local noteCard = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+        noteCard:SetPoint("TOPLEFT", 8, y)
+        noteCard:SetWidth(width - 18)
+        noteCard:SetBackdrop(FLAT_BG)
+        noteCard:SetBackdropColor(0.09, 0.075, 0.09, 0.92)
+        noteCard:SetBackdropBorderColor(COL.ember[1] * 0.6, COL.ember[2] * 0.6, COL.ember[3] * 0.6, 0.9)
+
+        local ny = -10
+        local noteHdr = noteCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        noteHdr:SetPoint("TOPLEFT", 12, ny)
+        noteHdr:SetText("|cffff8c00" .. NS.L("TACTIC_NOTES") .. "|r")
+        ny = ny - 18
+
+        for _, note in ipairs(variant.rotationNotes) do
+            local fs = noteCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetPoint("TOPLEFT", 14, ny)
+            fs:SetWidth(width - 46)
+            fs:SetJustifyH("LEFT")
+            fs:SetTextColor(0.88, 0.85, 0.82)
+            fs:SetText("• " .. note)
+            ny = ny - (fs:GetStringHeight() + 5)
+        end
+
+        local cardH = math.abs(ny) + 8
+        noteCard:SetHeight(cardH)
+        y = y - (cardH + 10)
+    end
+
+    return math.abs(y) + 16
+end
+
+-- ============================================================
+-- TAB 2: TALENTS & EXPORT
+-- ============================================================
+local function RenderTalentsTab(parent, variant, width)
+    local y = -8
+    if not variant then return 40 end
+
+    -- Export String Card
+    local card = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+    card:SetPoint("TOPLEFT", 8, y)
+    card:SetSize(width - 18, 102)
+    card:SetBackdrop(FLAT_BG)
+    card:SetBackdropColor(0.11, 0.085, 0.10, 0.98)
+    card:SetBackdropBorderColor(COL.gold[1], COL.gold[2], COL.gold[3], 0.95)
+
+    local stripe = card:CreateTexture(nil, "OVERLAY")
+    stripe:SetHeight(3)
+    stripe:SetPoint("TOPLEFT", 1, -1)
+    stripe:SetPoint("TOPRIGHT", -1, -1)
+    stripe:SetColorTexture(COL.ember[1], COL.ember[2], COL.ember[3], 1)
+
+    local lbl = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    lbl:SetPoint("TOPLEFT", 12, -12)
+    lbl:SetText("|cffffc857" .. NS.L("EXPORT_HDR") .. "|r  |cffaaaaaa(" .. (variant.name or "") .. ")|r")
+
+    local ebBg = CreateFrame("Frame", nil, card, "BackdropTemplate")
+    ebBg:SetSize(width - 144, 28)
+    ebBg:SetPoint("TOPLEFT", 12, -36)
+    ebBg:SetBackdrop(FLAT_BG)
+    ebBg:SetBackdropColor(0.03, 0.025, 0.04, 1)
+    ebBg:SetBackdropBorderColor(COL.gold[1] * 0.6, COL.gold[2] * 0.6, COL.gold[3] * 0.6, 1)
+
+    local eb = CreateFrame("EditBox", nil, ebBg)
+    eb:SetPoint("TOPLEFT", 8, -2)
+    eb:SetPoint("BOTTOMRIGHT", -8, 2)
+    eb:SetFontObject("ChatFontNormal")
+    eb:SetAutoFocus(false)
+    eb:SetText(variant.exportString or "")
+    eb:SetCursorPosition(0)
+    eb:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    eb:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+    eb:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then
+            self:SetText(variant.exportString or "")
+            self:HighlightText()
+        end
+    end)
+    eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+
+    local selBtn = CreatePillButton(card, NS.L("SELECT_ALL"), 100, 28, function()
+        eb:SetFocus()
+        eb:HighlightText()
+    end)
+    selBtn:SetPoint("LEFT", ebBg, "RIGHT", 8, 0)
+    SetPillActive(selBtn, true, COL.ember[1], COL.ember[2], COL.ember[3])
+
+    local hint = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hint:SetPoint("TOPLEFT", 12, -74)
+    hint:SetWidth(width - 42)
+    hint:SetJustifyH("LEFT")
+    hint:SetTextColor(0.55, 0.88, 0.62)
+    hint:SetText(NS.L("EXPORT_HINT"))
+
+    y = y - 114
+
+    -- Talent Highlights Card
+    if variant.talentNotes and #variant.talentNotes > 0 then
+        local tCard = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+        tCard:SetPoint("TOPLEFT", 8, y)
+        tCard:SetWidth(width - 18)
+        tCard:SetBackdrop(FLAT_BG)
+        tCard:SetBackdropColor(COL.cardBg[1], COL.cardBg[2], COL.cardBg[3], COL.cardBg[4])
+        tCard:SetBackdropBorderColor(COL.border[1], COL.border[2], COL.border[3], 1)
+
+        local ty = -10
+        local hdr = tCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        hdr:SetPoint("TOPLEFT", 12, ty)
+        hdr:SetText("|cffffc857" .. NS.L("TALENT_NOTES_HDR") .. "|r")
+        ty = ty - 20
+
+        for _, tn in ipairs(variant.talentNotes) do
+            local fs = tCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetPoint("TOPLEFT", 14, ty)
+            fs:SetWidth(width - 46)
+            fs:SetJustifyH("LEFT")
+            fs:SetTextColor(0.90, 0.88, 0.86)
+            fs:SetText("• " .. tn)
+            ty = ty - (fs:GetStringHeight() + 6)
+        end
+
+        local h = math.abs(ty) + 8
+        tCard:SetHeight(h)
+        y = y - (h + 10)
+    end
+
+    -- Stat Priority Card
+    if variant.stats and #variant.stats > 0 then
+        local sCard = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+        sCard:SetPoint("TOPLEFT", 8, y)
+        sCard:SetWidth(width - 18)
+        sCard:SetBackdrop(FLAT_BG)
+        sCard:SetBackdropColor(COL.cardBg[1], COL.cardBg[2], COL.cardBg[3], COL.cardBg[4])
+        sCard:SetBackdropBorderColor(COL.border[1], COL.border[2], COL.border[3], 1)
+
+        local sy = -10
+        local hdr = sCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        hdr:SetPoint("TOPLEFT", 12, sy)
+        hdr:SetText("|cff66e0ff" .. NS.L("STAT_PRIO_HDR") .. "|r")
+        sy = sy - 20
+
+        for _, sn in ipairs(variant.stats) do
+            local fs = sCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetPoint("TOPLEFT", 14, sy)
+            fs:SetWidth(width - 46)
+            fs:SetJustifyH("LEFT")
+            fs:SetTextColor(0.84, 0.88, 0.94)
+            fs:SetText(sn)
+            sy = sy - (fs:GetStringHeight() + 6)
+        end
+
+        local h = math.abs(sy) + 8
+        sCard:SetHeight(h)
+        y = y - (h + 10)
+    end
+
+    return math.abs(y) + 16
+end
+
+-- ============================================================
+-- TAB 3: HUSK / MILESTONES (Visual Timeline)
+-- ============================================================
+local function RenderMilestonesTab(parent, classData, width)
+    local y = -8
+    local _, _, playerLevel = NS.GetPlayerInfo()
+
+    local hidePassed = NS.DB and NS.DB.hidePassedMilestones
+    local filterBtn = TrackWidget(CreatePillButton(
+        parent,
+        hidePassed and NS.L("FILTER_UPCOMING") or NS.L("FILTER_ALL"),
+        210, 24,
+        function()
+            NS.DB.hidePassedMilestones = not NS.DB.hidePassedMilestones
+            NS.RefreshUI()
+        end
+    ))
+    filterBtn:SetPoint("TOPLEFT", 8, y)
+
+    local testBtn = TrackWidget(CreatePillButton(
+        parent,
+        NS.L("TEST_ALERT"),
+        130, 24,
+        function()
+            local sample = (classData and classData.milestones and classData.milestones[1]) or {
+                level = playerLevel, category = "System AI", title = "Class Quest Reminder", detail = "Test af System AI level-up banner."
+            }
+            NS.ShowAlertBanner(sample.level > 0 and sample.level or playerLevel, { sample })
+        end
+    ))
+    testBtn:SetPoint("LEFT", filterBtn, "RIGHT", 8, 0)
+
+    y = y - 34
+
+    if not classData or not classData.milestones or #classData.milestones == 0 then
+        local empty = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+        empty:SetPoint("TOPLEFT", 12, y)
+        empty:SetText("Ingen specifikke milestones registreret for denne class.")
+        return 60
+    end
+
+    local shown = 0
+    for _, m in ipairs(classData.milestones) do
+        local isPassed = (m.level > 0 and m.level < playerLevel)
+        local isNow = (m.level > 0 and m.level == playerLevel)
+        local isSoon = (m.level > playerLevel and m.level <= playerLevel + 2)
+
+        if not (hidePassed and isPassed) then
+            shown = shown + 1
+            local card = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+            card:SetPoint("TOPLEFT", 8, y)
+            card:SetWidth(width - 18)
+            card:SetBackdrop(FLAT_BG)
+
+            -- Left Level Badge Pill
+            local badge = CreateFrame("Frame", nil, card, "BackdropTemplate")
+            badge:SetSize(64, 24)
+            badge:SetPoint("TOPLEFT", 10, -9)
+            badge:SetBackdrop(FLAT_BG)
+
+            local badgeFS = badge:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            badgeFS:SetPoint("CENTER", 0, 0)
+
+            local statusTag = ""
+            if isNow then
+                card:SetBackdropColor(0.20, 0.14, 0.04, 0.96)
+                card:SetBackdropBorderColor(1.0, 0.78, 0.15, 1)
+                badge:SetBackdropColor(0.88, 0.55, 0.08, 1)
+                badge:SetBackdropBorderColor(1.0, 0.85, 0.25, 1)
+                badgeFS:SetText("|cff000000" .. m.label .. "|r")
+                statusTag = "|cffffd100" .. NS.L("TAG_NOW") .. "|r "
+            elseif isSoon then
+                card:SetBackdropColor(0.14, 0.12, 0.06, 0.95)
+                card:SetBackdropBorderColor(0.82, 0.68, 0.22, 0.95)
+                badge:SetBackdropColor(0.32, 0.26, 0.08, 1)
+                badge:SetBackdropBorderColor(0.85, 0.72, 0.25, 1)
+                badgeFS:SetText("|cffffeb3b" .. m.label .. "|r")
+                statusTag = "|cffffeb3b" .. NS.L("TAG_SOON") .. "|r "
+            elseif isPassed then
+                card:SetBackdropColor(0.06, 0.08, 0.065, 0.70)
+                card:SetBackdropBorderColor(0.18, 0.30, 0.20, 0.75)
+                badge:SetBackdropColor(0.10, 0.20, 0.12, 0.9)
+                badge:SetBackdropBorderColor(0.25, 0.48, 0.28, 0.9)
+                badgeFS:SetText("|cff66bb6a" .. m.label .. "|r")
+                statusTag = "|cff66bb6a" .. NS.L("TAG_OK") .. "|r "
+            else
+                card:SetBackdropColor(COL.cardBg[1], COL.cardBg[2], COL.cardBg[3], 0.94)
+                card:SetBackdropBorderColor(COL.border[1], COL.border[2], COL.border[3], 0.95)
+                badge:SetBackdropColor(0.12, 0.14, 0.20, 1)
+                badge:SetBackdropBorderColor(0.35, 0.45, 0.65, 0.9)
+                badgeFS:SetText("|cff90caf9" .. m.label .. "|r")
+            end
+
+            local catStr = (m.category and m.category ~= "") and (" |cff9e95a8(" .. m.category .. ")|r") or ""
+            local titleFS = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            titleFS:SetPoint("TOPLEFT", badge, "TOPRIGHT", 10, -2)
+            titleFS:SetWidth(width - 110)
+            titleFS:SetJustifyH("LEFT")
+            titleFS:SetText(statusTag .. (m.title or "") .. catStr)
+
+            local h = 22 + titleFS:GetStringHeight()
+            if m.detail and m.detail ~= "" then
+                local detFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                detFS:SetPoint("TOPLEFT", titleFS, "BOTTOMLEFT", 0, -4)
+                detFS:SetWidth(width - 110)
+                detFS:SetJustifyH("LEFT")
+                detFS:SetTextColor(isPassed and 0.58 or 0.84, isPassed and 0.62 or 0.82, isPassed and 0.58 or 0.80)
+                detFS:SetText(m.detail)
+                h = h + detFS:GetStringHeight() + 6
+            end
+
+            card:SetHeight(math.max(44, h))
+            y = y - (card:GetHeight() + 5)
+        end
+    end
+
+    if shown == 0 then
+        local doneFS = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+        doneFS:SetPoint("TOPLEFT", 12, y)
+        doneFS:SetText("|cff66bb6a" .. NS.L("ALL_DONE_MS") .. "|r")
+        y = y - 24
+    end
+
+    return math.abs(y) + 16
+end
+
+-- ============================================================
+-- TAB 4: SYSTEM AI ACHIEVEMENTS (With Opt-Out Toggle)
+-- ============================================================
+local function RenderAchievementsTab(parent, width)
+    local y = -8
+    local enabled = NS.IsAchievementsEnabled and NS.IsAchievementsEnabled()
+    local unlockedCnt, totalCnt = 0, 0
+    if NS.GetAchievementCounts then
+        unlockedCnt, totalCnt = NS.GetAchievementCounts()
+    end
+
+    -- Top Opt-Out & Stats Bar
+    local topCard = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+    topCard:SetPoint("TOPLEFT", 8, y)
+    topCard:SetSize(width - 18, 56)
+    topCard:SetBackdrop(FLAT_BG)
+    topCard:SetBackdropColor(0.10, 0.08, 0.11, 0.96)
+    topCard:SetBackdropBorderColor(COL.gold[1] * 0.65, COL.gold[2] * 0.65, COL.gold[3] * 0.65, 0.95)
+
+    local statFS = topCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    statFS:SetPoint("TOPLEFT", 12, -10)
+    statFS:SetText(string.format(NS.L("ACH_HEADER"), unlockedCnt, totalCnt))
+
+    local subFS = topCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    subFS:SetPoint("TOPLEFT", statFS, "BOTTOMLEFT", 0, -4)
+    subFS:SetTextColor(0.75, 0.72, 0.70)
+    subFS:SetText(enabled and NS.L("ACH_ACTIVE_SUB") or NS.L("ACH_DISABLED_SUB"))
+
+    local optBtn = CreatePillButton(
+        topCard,
+        enabled and NS.L("ACH_ON") or NS.L("ACH_OFF"),
+        132, 24,
+        function()
+            if NS.SetAchievementsEnabled then
+                NS.SetAchievementsEnabled(not NS.IsAchievementsEnabled())
+            end
+        end
+    )
+    optBtn:SetPoint("TOPRIGHT", -10, -8)
+    if enabled then
+        SetPillActive(optBtn, true, 0.18, 0.78, 0.42)
+    else
+        SetPillActive(optBtn, true, 0.80, 0.25, 0.25)
+    end
+
+    local testAchBtn = CreatePillButton(topCard, NS.L("TEST_POPUP"), 82, 20, function()
+        if NS.ShowAchievementPopup and NS.AchievementById and NS.AchievementById["barefoot_kill"] then
+            NS.ShowAchievementPopup(NS.AchievementById["barefoot_kill"])
+        end
+    end)
+    testAchBtn:SetPoint("BOTTOMRIGHT", -10, 6)
+
+    y = y - 64
+
+    -- Category Filter Pills
+    local activeCat = (NS.DB and NS.DB.achCategory) or "Alle"
+    if NS.AchievementCategories then
+        local cx = 8
+        local cy = y
+        for _, cat in ipairs(NS.AchievementCategories) do
+            local dispCat = (cat == "Alle") and NS.L("CAT_ALL") or cat
+            local cw = math.max(58, (#dispCat * 6.5) + 18)
+            if cx + cw > (width - 12) and cx > 8 then
+                cx = 8
+                cy = cy - 24
+            end
+            local cName = cat
+            local cBtn = TrackWidget(CreatePillButton(parent, dispCat, cw, 20, function()
+                NS.DB.achCategory = cName
+                NS.RefreshUI()
+            end))
+            cBtn:SetPoint("TOPLEFT", cx, cy)
+            SetPillActive(cBtn, activeCat == cName, COL.ember[1], COL.ember[2], COL.ember[3])
+            cx = cx + cw + 4
+        end
+        y = cy - 28
+    end
+
+    if not NS.Achievements then return 90 end
+
+    for _, ach in ipairs(NS.Achievements) do
+        if activeCat == "Alle" or ach.category == activeCat then
+        local isUnlocked = NS.IsAchievementUnlocked(ach.id)
+        local prog = NS.GetAchievementProgress(ach.id)
+        local goal = ach.goal or 1
+        local pct = math.min(1, prog / math.max(1, goal))
+
+        local card = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+        card:SetPoint("TOPLEFT", 8, y)
+        card:SetWidth(width - 18)
+        card:SetBackdrop(FLAT_BG)
+
+        if isUnlocked then
+            card:SetBackdropColor(0.14, 0.10, 0.05, 0.96)
+            card:SetBackdropBorderColor(COL.gold[1], COL.gold[2], COL.gold[3], 1)
+        else
+            card:SetBackdropColor(0.075, 0.068, 0.085, 0.90)
+            card:SetBackdropBorderColor(0.22, 0.20, 0.25, 0.90)
+        end
+
+        -- Icon
+        local icBg = CreateFrame("Frame", nil, card, "BackdropTemplate")
+        icBg:SetSize(34, 34)
+        icBg:SetPoint("TOPLEFT", 10, -10)
+        icBg:SetBackdrop(FLAT_BG)
+        icBg:SetBackdropColor(0, 0, 0, 1)
+        icBg:SetBackdropBorderColor(isUnlocked and COL.gold[1] or 0.3, isUnlocked and COL.gold[2] or 0.3, isUnlocked and COL.gold[3] or 0.3, 1)
+
+        local ic = icBg:CreateTexture(nil, "ARTWORK")
+        ic:SetPoint("TOPLEFT", 1, -1)
+        ic:SetPoint("BOTTOMRIGHT", -1, 1)
+        ic:SetTexture(ach.icon or "Interface\\Icons\\INV_Misc_Book_09")
+        ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        if not isUnlocked then
+            ic:SetDesaturated(true)
+            ic:SetAlpha(0.55)
+        end
+
+        local statusStr = isUnlocked and ("|cff2ee58a" .. NS.L("ACH_UNLOCKED") .. "|r ") or ("|cff888888" .. NS.L("ACH_LOCKED") .. "|r ")
+        local titleFS = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        titleFS:SetPoint("TOPLEFT", icBg, "TOPRIGHT", 10, -1)
+        titleFS:SetWidth(width - 96)
+        titleFS:SetJustifyH("LEFT")
+        titleFS:SetText(statusStr .. (isUnlocked and "|cffffd100" or "|cffcccccc") .. ach.name .. "|r  |cff9a90a6(" .. ach.category .. ")|r")
+
+        local descFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        descFS:SetPoint("TOPLEFT", titleFS, "BOTTOMLEFT", 0, -3)
+        descFS:SetWidth(width - 96)
+        descFS:SetJustifyH("LEFT")
+        if isUnlocked then
+            descFS:SetTextColor(0.95, 0.88, 0.72)
+            descFS:SetText("\"" .. ach.aiText .. "\"\n|cffff8c00Reward:|r " .. ach.reward)
+        else
+            descFS:SetTextColor(0.70, 0.68, 0.74)
+            descFS:SetText(NS.GetAchDesc and NS.GetAchDesc(ach) or ach.desc)
+        end
+
+        local cardH = 26 + titleFS:GetStringHeight() + descFS:GetStringHeight()
+
+        -- Progress bar for multi-step achievements that aren't unlocked yet
+        if not isUnlocked and goal > 1 then
+            local barBg = CreateFrame("Frame", nil, card, "BackdropTemplate")
+            barBg:SetSize(width - 102, 12)
+            barBg:SetPoint("TOPLEFT", descFS, "BOTTOMLEFT", 0, -5)
+            barBg:SetBackdrop(FLAT_BG)
+            barBg:SetBackdropColor(0.03, 0.03, 0.04, 1)
+            barBg:SetBackdropBorderColor(0.28, 0.25, 0.32, 1)
+
+            local fill = barBg:CreateTexture(nil, "ARTWORK")
+            fill:SetPoint("TOPLEFT", 1, -1)
+            fill:SetPoint("BOTTOMLEFT", 1, 1)
+            fill:SetWidth(math.max(1, (width - 104) * pct))
+            fill:SetColorTexture(COL.ember[1], COL.ember[2], COL.ember[3], 0.85)
+
+            local pFS = barBg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            pFS:SetPoint("CENTER", 0, 0)
+            pFS:SetText(string.format("%d / %d", math.min(prog, goal), goal))
+
+            cardH = cardH + 18
+        end
+
+        card:SetHeight(math.max(54, cardH))
+        y = y - (card:GetHeight() + 5)
+        end
+    end
+
+    return math.abs(y) + 16
+end
+
+-- ============================================================
+-- DYNAMIC ROTATION FLOW HUD (Live Cooldowns, Known Spells & Missing Alerts!)
+-- ============================================================
+local hudWidgets = {}
+local hudSlots = {}
+local hudMissingBar, hudMissingFS, hudModeBtn
+local hudMainNameFS, hudMainHintFS, hudPhaseFS
+local keybindPopup, kbEditBox, kbTitleFS, kbTargetSpell
+local hudScaleLabel, kbToggleBtn
+
+function NS.SetHUDScale(newScale)
+    if not NS.DB then return end
+    newScale = math.max(0.6, math.min(1.8, tonumber(newScale) or 1.0))
+    newScale = math.floor(newScale * 10 + 0.5) / 10
+    NS.DB.hudScale = newScale
+    if hudFrame then
+        hudFrame:SetScale(newScale)
+    end
+    if hudScaleLabel then
+        hudScaleLabel:SetText(string.format("%d%%", math.floor(newScale * 100 + 0.5)))
+    end
+end
+
+local function OpenKeybindEditor(spellName)
+    if not spellName or spellName == "" then return end
+    if not keybindPopup then
+        keybindPopup = CreateFrame("Frame", "DungeonAnarchistsCookbookKBPopup", UIParent, "BackdropTemplate")
+        keybindPopup:SetSize(280, 114)
+        keybindPopup:SetPoint("CENTER")
+        keybindPopup:SetFrameStrata("DIALOG")
+        keybindPopup:SetBackdrop(TOME_BG)
+        keybindPopup:SetBackdropColor(0.07, 0.06, 0.08, 0.98)
+        keybindPopup:SetMovable(true)
+        keybindPopup:EnableMouse(true)
+        keybindPopup:RegisterForDrag("LeftButton")
+        keybindPopup:SetScript("OnDragStart", keybindPopup.StartMoving)
+        keybindPopup:SetScript("OnDragStop", keybindPopup.StopMovingOrSizing)
+        tinsert(UISpecialFrames, "DungeonAnarchistsCookbookKBPopup")
+
+        kbTitleFS = keybindPopup:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        kbTitleFS:SetPoint("TOPLEFT", 14, -14)
+        kbTitleFS:SetWidth(252)
+        kbTitleFS:SetJustifyH("LEFT")
+
+        local ebBg = CreateFrame("Frame", nil, keybindPopup, "BackdropTemplate")
+        ebBg:SetSize(250, 26)
+        ebBg:SetPoint("TOPLEFT", 14, -38)
+        ebBg:SetBackdrop(FLAT_BG)
+        ebBg:SetBackdropColor(0.03, 0.025, 0.04, 1)
+        ebBg:SetBackdropBorderColor(COL.gold[1] * 0.7, COL.gold[2] * 0.7, COL.gold[3] * 0.7, 1)
+
+        kbEditBox = CreateFrame("EditBox", nil, ebBg)
+        kbEditBox:SetPoint("TOPLEFT", 8, -2)
+        kbEditBox:SetPoint("BOTTOMRIGHT", -8, 2)
+        kbEditBox:SetFontObject("ChatFontNormal")
+        kbEditBox:SetMaxLetters(8)
+        kbEditBox:SetAutoFocus(true)
+        kbEditBox:SetScript("OnEnterPressed", function(self)
+            if NS.SetCustomKeybind and kbTargetSpell then
+                NS.SetCustomKeybind(kbTargetSpell, self:GetText())
+            end
+            keybindPopup:Hide()
+        end)
+        kbEditBox:SetScript("OnEscapePressed", function() keybindPopup:Hide() end)
+
+        local saveBtn = CreatePillButton(keybindPopup, NS.L("SAVE"), 72, 22, function()
+            if NS.SetCustomKeybind and kbTargetSpell then
+                NS.SetCustomKeybind(kbTargetSpell, kbEditBox:GetText())
+            end
+            keybindPopup:Hide()
+        end)
+        saveBtn:SetPoint("BOTTOMRIGHT", -14, 12)
+        SetPillActive(saveBtn, true, 0.18, 0.78, 0.42)
+        keybindPopup.saveBtn = saveBtn
+
+        local clearBtn = CreatePillButton(keybindPopup, NS.L("AUTO"), 68, 22, function()
+            if NS.SetCustomKeybind and kbTargetSpell then
+                NS.SetCustomKeybind(kbTargetSpell, "")
+            end
+            keybindPopup:Hide()
+        end)
+        clearBtn:SetPoint("RIGHT", saveBtn, "LEFT", -6, 0)
+        keybindPopup.clearBtn = clearBtn
+
+        local cancelBtn = CreatePillButton(keybindPopup, NS.L("CANCEL"), 72, 22, function()
+            keybindPopup:Hide()
+        end)
+        cancelBtn:SetPoint("BOTTOMLEFT", 14, 12)
+        keybindPopup.cancelBtn = cancelBtn
+    end
+
+    kbTargetSpell = spellName
+    kbTitleFS:SetText(string.format(NS.L("KB_TITLE"), spellName))
+    if keybindPopup.saveBtn then keybindPopup.saveBtn.label:SetText(NS.L("SAVE")) end
+    if keybindPopup.clearBtn then keybindPopup.clearBtn.label:SetText(NS.L("AUTO")) end
+    if keybindPopup.cancelBtn then keybindPopup.cancelBtn.label:SetText(NS.L("CANCEL")) end
+    local cur = NS.GetSpellKeybind and NS.GetSpellKeybind(spellName) or ""
+    kbEditBox:SetText(cur)
+    kbEditBox:HighlightText()
+    keybindPopup:Show()
+    kbEditBox:SetFocus()
+end
+
+local function ClearHudListWidgets()
+    for _, w in ipairs(hudWidgets) do
+        w:Hide()
+        w:SetParent(nil)
+    end
+    wipe(hudWidgets)
+end
+
+local function SetFlowElementsVisible(show)
+    for _, s in ipairs(hudSlots) do
+        if show then s.frame:Show() else s.frame:Hide() end
+    end
+    if hudMainNameFS then if show then hudMainNameFS:Show() else hudMainNameFS:Hide() end end
+    if hudMainHintFS then if show then hudMainHintFS:Show() else hudMainHintFS:Hide() end end
+    if hudPhaseFS then if show then hudPhaseFS:Show() else hudPhaseFS:Hide() end end
+    if hudFrame and hudFrame.arrowFS then
+        if show then hudFrame.arrowFS:Show() else hudFrame.arrowFS:Hide() end
+    end
+end
+
+local function RefreshHUD()
+    if not hudFrame then return end
+    if not NS.DB or not NS.DB.showHUD then
+        hudFrame:Hide()
+        return
+    end
+    hudFrame:Show()
+
+    local variant = NS.GetActiveVariant()
+    local _, classToken = NS.GetActiveClassData()
+    local r, g, b = NS.GetClassColor(classToken)
+    hudFrame.topBar:SetColorTexture(r, g, b, 1)
+
+    local hudMode = (NS.DB and NS.DB.hudMode) or "flow"
+    if hudModeBtn then
+        hudModeBtn.label:SetText(hudMode == "flow" and NS.L("FLOW") or NS.L("LIST"))
+        SetPillActive(hudModeBtn, hudMode == "flow", 0.15, 0.78, 0.45)
+    end
+
+    if not variant or not variant.rotations or #variant.rotations == 0 then
+        ClearHudListWidgets()
+        SetFlowElementsVisible(false)
+        if hudMissingBar then hudMissingBar:Hide() end
+        hudFrame.titleFS:SetText("|cffffc857Cookbook HUD|r — Ingen data")
+        hudFrame:SetSize(290, 56)
+        return
+    end
+
+    local secIdx = NS.DB.hudSectionIndex or 1
+    if secIdx < 1 or secIdx > #variant.rotations then
+        secIdx = 1
+        NS.DB.hudSectionIndex = 1
+    end
+    local sec = variant.rotations[secIdx]
+    hudFrame.titleFS:SetText(string.format("|cffffc857%s|r |cffaaaaaa(%d/%d)|r", sec.title or variant.name, secIdx, #variant.rotations))
+
+    -- Evaluate live rotation flow
+    local flow = NS.EvaluateRotationFlow and NS.EvaluateRotationFlow(variant, secIdx) or { queue = {}, missingUnlocked = {} }
+    local missing = flow.missingUnlocked or {}
+
+    if hudMode == "flow" then
+        ClearHudListWidgets()
+        SetFlowElementsVisible(true)
+        hudFrame:SetWidth(232)
+        hudFrame:SetScale((NS.DB and NS.DB.hudScale) or 1.0)
+        local showKB = (NS.DB and NS.DB.showKeybinds ~= false)
+
+        -- Populate 4 live slots: Slot 1 = BIG (48x48), Slots 2-4 = Upcoming (34x34)
+        for i = 1, 4 do
+            local slot = hudSlots[i]
+            local entry = flow.queue[i]
+            if entry then
+                slot.frame:Show()
+                slot.spellName = entry.spell
+                slot.icon:SetTexture(entry.icon or NS.GetSpellIcon(entry.id, entry.spell))
+
+                -- Keybind badge in top-right corner of icon
+                local kbText = (showKB and NS.GetSpellKeybind) and NS.GetSpellKeybind(entry.spell) or ""
+                slot.kbFS:SetText(kbText)
+
+                if entry.state == "ready" then
+                    slot.icon:SetDesaturated(false)
+                    slot.icon:SetAlpha(1)
+                    if i == 1 then
+                        slot.frame:SetBackdropBorderColor(0.20, 0.92, 0.50, 1)
+                    else
+                        slot.frame:SetBackdropBorderColor(COL.gold[1] * 0.85, COL.gold[2] * 0.85, COL.gold[3] * 0.85, 1)
+                    end
+                    slot.cdFS:SetText("")
+                elseif entry.state == "cooldown" then
+                    slot.icon:SetDesaturated(true)
+                    slot.icon:SetAlpha(0.75)
+                    slot.frame:SetBackdropBorderColor(0.45, 0.45, 0.55, 1)
+                    slot.cdFS:SetText(string.format("|cffffd100%.1f|r", entry.cdLeft))
+                elseif entry.state == "deferred" then
+                    slot.icon:SetDesaturated(false)
+                    slot.icon:SetAlpha(0.8)
+                    slot.frame:SetBackdropBorderColor(0.35, 0.65, 0.85, 0.9)
+                    slot.cdFS:SetText("")
+                else
+                    slot.icon:SetDesaturated(true)
+                    slot.icon:SetAlpha(0.5)
+                    slot.frame:SetBackdropBorderColor(0.75, 0.25, 0.25, 0.9)
+                    slot.cdFS:SetText(entry.noMana and "|cff4da6ffOOM|r" or "")
+                end
+
+                local extraNote = entry.desc or ""
+                if entry.cdLeft and entry.cdLeft > 0 then
+                    extraNote = string.format("Cooldown: %.1fs%s", entry.cdLeft, extraNote ~= "" and ("\n" .. extraNote) or "")
+                end
+                extraNote = (extraNote ~= "" and (extraNote .. "\n") or "") .. "|cffaaaaaa" .. NS.L("HUD_TOOLTIP_HINT") .. "|r"
+                AttachSpellTooltip(slot.frame, entry.id, entry.spell, extraNote)
+            else
+                slot.frame:Hide()
+            end
+        end
+
+        local top = flow.queue[1]
+        if top then
+            local statusStr
+            if top.state == "ready" then
+                statusStr = "|cff2ee58a" .. NS.L("PRESS_NOW") .. "|r"
+            elseif top.state == "cooldown" then
+                statusStr = "|cffffd100" .. string.format(NS.L("WAIT_CD"), top.cdLeft or 0) .. "|r"
+            elseif top.noMana then
+                statusStr = "|cff4da6ffOOM|r"
+            else
+                statusStr = "|cffffb74d" .. NS.L("NEXT_UP") .. "|r"
+            end
+            hudPhaseFS:SetText(statusStr)
+            hudMainNameFS:SetText("|cffffffff" .. top.spell .. "|r")
+            hudMainHintFS:SetText(top.hint ~= "" and ("|cff66e0ff" .. top.hint .. "|r") or "|cff9a90a6" .. (variant.name or "") .. "|r")
+        else
+            hudPhaseFS:SetText("|cff888888" .. NS.L("READY") .. "|r")
+            hudMainNameFS:SetText("|cffcccccc" .. NS.L("NO_ACTIVE_SPELLS") .. "|r")
+            hudMainHintFS:SetText("|cffaaaaaa" .. NS.L("CHECK_TRAINER") .. "|r")
+        end
+
+        local baseH = 114
+        if #missing > 0 then
+            local mNames = {}
+            for idx, m in ipairs(missing) do
+                if idx <= 1 then table.insert(mNames, m.spell .. " (Lvl " .. m.reqLevel .. ")") end
+            end
+            local more = (#missing > 1) and (" +" .. (#missing - 1)) or ""
+            hudMissingFS:SetText("|cffff6b6b" .. NS.L("MISSING_SHORT") .. "|r |cffffd100" .. table.concat(mNames, ", ") .. more .. "|r")
+            hudMissingBar:ClearAllPoints()
+            hudMissingBar:SetPoint("BOTTOMLEFT", 8, 7)
+            hudMissingBar:SetPoint("BOTTOMRIGHT", -8, 7)
+            hudMissingBar:Show()
+            hudMissingBar.missingList = missing
+            baseH = baseH + 26
+        else
+            hudMissingBar:Hide()
+        end
+        hudFrame:SetHeight(baseH)
+    else
+        -- Classic List View (with live known/missing & cooldown indicators!)
+        SetFlowElementsVisible(false)
+        ClearHudListWidgets()
+        hudFrame:SetWidth(296)
+        hudFrame:SetScale((NS.DB and NS.DB.hudScale) or 1.0)
+
+        local y = -30
+        local function AddHudList(prefix, steps, colorHex)
+            if not steps or #steps == 0 then return end
+            local lbl = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            lbl:SetPoint("TOPLEFT", 10, y)
+            lbl:SetText(colorHex .. prefix .. "|r")
+            table.insert(hudWidgets, lbl)
+            y = y - 15
+
+            local _, _, playerLevel = NS.GetPlayerInfo()
+            for i, st in ipairs(steps) do
+                if i > 6 then break end
+                local row = CreateFrame("Frame", nil, hudFrame)
+                row:SetSize(274, 20)
+                row:SetPoint("TOPLEFT", 10, y)
+                table.insert(hudWidgets, row)
+
+                local known = NS.IsAbilityKnown and NS.IsAbilityKnown(st.id, st.spell)
+                local cdLeft = known and NS.GetSpellCooldownRemaining and NS.GetSpellCooldownRemaining(st.id, st.spell) or 0
+
+                local icon = row:CreateTexture(nil, "ARTWORK")
+                icon:SetSize(18, 18)
+                icon:SetPoint("LEFT", 0, 0)
+                icon:SetTexture(NS.GetSpellIcon(st.id))
+                icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+                if not known or cdLeft > 0 then
+                    icon:SetDesaturated(true)
+                    icon:SetAlpha(0.55)
+                end
+
+                local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                fs:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+                fs:SetWidth(246)
+                fs:SetJustifyH("LEFT")
+
+                local txt = string.format("%s%d.|r %s", colorHex, i, st.spell or "")
+                if not known then
+                    local reqLvl = NS.GetSpellMinLevel and NS.GetSpellMinLevel(st.id, st.spell)
+                    if reqLvl and reqLvl <= playerLevel then
+                        txt = txt .. " |cffff5252" .. string.format(NS.L("MISSING_TAG"), reqLvl) .. "|r"
+                    elseif reqLvl then
+                        txt = "|cff777777" .. i .. ". " .. (st.spell or "") .. " (Lvl " .. reqLvl .. ")|r"
+                    else
+                        txt = "|cff777777" .. i .. ". " .. (st.spell or "") .. " (" .. NS.L("NOT_LEARNED") .. ")|r"
+                    end
+                elseif cdLeft > 0 then
+                    txt = txt .. string.format(" |cffffd100(%.1fs)|r", cdLeft)
+                elseif st.hint and st.hint ~= "" then
+                    txt = txt .. " |cff66e0ff(" .. st.hint .. ")|r"
+                end
+                fs:SetText(txt)
+
+                AttachSpellTooltip(row, st.id, st.spell, st.desc)
+                y = y - 21
+            end
+            y = y - 4
+        end
+
+        AddHudList("OPENER", sec.opener, "|cff2ee58a")
+        AddHudList("LOOP", sec.loop, "|cffffb74d")
+
+        local totalH = math.max(70, math.abs(y) + 8)
+        if #missing > 0 then
+            hudMissingFS:SetText("|cffff6b6b! Mangler " .. #missing .. " spell(s) — Besoeg Trainer!|r")
+            hudMissingBar:ClearAllPoints()
+            hudMissingBar:SetPoint("BOTTOMLEFT", 8, 7)
+            hudMissingBar:SetPoint("BOTTOMRIGHT", -8, 7)
+            hudMissingBar:Show()
+            hudMissingBar.missingList = missing
+            totalH = totalH + 26
+        else
+            hudMissingBar:Hide()
+        end
+        hudFrame:SetHeight(totalH)
+    end
+end
+NS.RefreshHUD = RefreshHUD
+
+local function CreateHUD()
+    hudFrame = CreateFrame("Frame", "DungeonAnarchistsCookbookHUD", UIParent, "BackdropTemplate")
+    hudFrame:SetSize(232, 114)
+    hudFrame:SetPoint("RIGHT", UIParent, "RIGHT", -30, 60)
+    hudFrame:SetBackdrop(FLAT_BG)
+    hudFrame:SetBackdropColor(0.04, 0.035, 0.05, 0.90)
+    hudFrame:SetBackdropBorderColor(COL.gold[1] * 0.65, COL.gold[2] * 0.65, COL.gold[3] * 0.65, 0.95)
+    hudFrame:SetMovable(true)
+    hudFrame:EnableMouse(true)
+    hudFrame:EnableMouseWheel(true)
+    hudFrame:RegisterForDrag("LeftButton")
+    hudFrame:SetClampedToScreen(true)
+    hudFrame:SetScript("OnDragStart", hudFrame.StartMoving)
+    hudFrame:SetScript("OnDragStop", hudFrame.StopMovingOrSizing)
+    hudFrame:SetScript("OnMouseWheel", function(self, delta)
+        if IsControlKeyDown and IsControlKeyDown() then
+            local cur = (NS.DB and NS.DB.hudScale) or 1.0
+            NS.SetHUDScale(cur + (delta > 0 and 0.1 or -0.1))
+        end
+    end)
+
+    hudFrame.topBar = hudFrame:CreateTexture(nil, "OVERLAY")
+    hudFrame.topBar:SetHeight(3)
+    hudFrame.topBar:SetPoint("TOPLEFT", 1, -1)
+    hudFrame.topBar:SetPoint("TOPRIGHT", -1, -1)
+    hudFrame.topBar:SetColorTexture(COL.gold[1], COL.gold[2], COL.gold[3], 1)
+
+    hudFrame.titleFS = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    hudFrame.titleFS:SetPoint("TOPLEFT", 10, -9)
+    hudFrame.titleFS:SetWidth(124)
+    hudFrame.titleFS:SetJustifyH("LEFT")
+
+    local closeBtn = CreatePillButton(hudFrame, "x", 18, 18, function()
+        NS.DB.showHUD = false
+        hudFrame:Hide()
+        if NS.RefreshUI then NS.RefreshUI() end
+    end)
+    closeBtn:SetPoint("TOPRIGHT", -6, -6)
+
+    local nextBtn = CreatePillButton(hudFrame, ">", 18, 18, function()
+        local variant = NS.GetActiveVariant()
+        if variant and variant.rotations and #variant.rotations > 1 then
+            NS.DB.hudSectionIndex = (NS.DB.hudSectionIndex % #variant.rotations) + 1
+            RefreshHUD()
+        end
+    end)
+    nextBtn:SetPoint("RIGHT", closeBtn, "LEFT", -3, 0)
+
+    hudModeBtn = CreatePillButton(hudFrame, "Flow", 40, 18, function()
+        NS.DB.hudMode = (NS.DB.hudMode == "flow") and "list" or "flow"
+        RefreshHUD()
+    end)
+    hudModeBtn:SetPoint("RIGHT", nextBtn, "LEFT", -3, 0)
+
+    -- Create Flow Slots: Slot 1 (BIG 48x48) + Arrow + Slots 2..4 (36x36)
+    local function MakeSlot(size, x, y)
+        local f = CreateFrame("Button", nil, hudFrame, "BackdropTemplate")
+        f:SetSize(size, size)
+        f:SetPoint("TOPLEFT", x, y)
+        f:SetBackdrop(FLAT_BG)
+        f:SetBackdropColor(0, 0, 0, 1)
+        f:SetBackdropBorderColor(COL.gold[1], COL.gold[2], COL.gold[3], 1)
+        f:RegisterForClicks("RightButtonUp")
+
+        local ic = f:CreateTexture(nil, "ARTWORK")
+        ic:SetPoint("TOPLEFT", 2, -2)
+        ic:SetPoint("BOTTOMRIGHT", -2, 2)
+        ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+        local cdFS = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        cdFS:SetPoint("CENTER", 0, 0)
+
+        -- Crisp outlined keybind text in top-right corner
+        local kbFS = f:CreateFontString(nil, "OVERLAY")
+        kbFS:SetFont(STANDARD_TEXT_FONT, size >= 44 and 12 or 10, "OUTLINE")
+        kbFS:SetPoint("TOPRIGHT", -3, -2)
+        kbFS:SetJustifyH("RIGHT")
+        kbFS:SetTextColor(1, 0.96, 0.80)
+
+        local slotObj = { frame = f, icon = ic, cdFS = cdFS, kbFS = kbFS, spellName = nil }
+        f:SetScript("OnClick", function(_, button)
+            if button == "RightButton" and slotObj.spellName then
+                OpenKeybindEditor(slotObj.spellName)
+            end
+        end)
+
+        return slotObj
+    end
+
+    hudSlots[1] = MakeSlot(48, 12, -31)
+
+    hudFrame.arrowFS = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    hudFrame.arrowFS:SetPoint("LEFT", hudSlots[1].frame, "RIGHT", 7, 0)
+    hudFrame.arrowFS:SetText("|cffffc857»|r")
+
+    hudSlots[2] = MakeSlot(36, 80, -37)
+    hudSlots[3] = MakeSlot(36, 122, -37)
+    hudSlots[4] = MakeSlot(36, 164, -37)
+
+    -- Aligned cleanly on the bottom bar: Spell name (left) + TRYK NU status (right-aligned)
+    hudMainNameFS = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    hudMainNameFS:SetPoint("TOPLEFT", 12, -83)
+    hudMainNameFS:SetWidth(142)
+    hudMainNameFS:SetJustifyH("LEFT")
+
+    hudPhaseFS = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    hudPhaseFS:SetPoint("TOPRIGHT", -12, -84)
+    hudPhaseFS:SetWidth(76)
+    hudPhaseFS:SetJustifyH("RIGHT")
+
+    hudMainHintFS = hudFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hudMainHintFS:SetPoint("TOPLEFT", 12, -97)
+    hudMainHintFS:SetWidth(208)
+    hudMainHintFS:SetJustifyH("LEFT")
+
+    -- Missing Unlocked Spells Warning Strip
+    hudMissingBar = CreateFrame("Frame", nil, hudFrame, "BackdropTemplate")
+    hudMissingBar:SetHeight(20)
+    hudMissingBar:SetBackdrop(FLAT_BG)
+    hudMissingBar:SetBackdropColor(0.28, 0.07, 0.07, 0.95)
+    hudMissingBar:SetBackdropBorderColor(0.90, 0.30, 0.25, 1)
+    hudMissingBar:EnableMouse(true)
+
+    hudMissingFS = hudMissingBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hudMissingFS:SetPoint("LEFT", 6, 0)
+    hudMissingFS:SetPoint("RIGHT", -6, 0)
+    hudMissingFS:SetJustifyH("LEFT")
+
+    hudMissingBar:SetScript("OnEnter", function(self)
+        if not self.missingList or #self.missingList == 0 then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(NS.L("MISSING_TRAINER"), 1, 0.35, 0.35)
+        for _, m in ipairs(self.missingList) do
+            GameTooltip:AddLine(string.format(NS.L("MISSING_UNLOCK_AT"), m.spell, m.reqLevel), 1, 0.85, 0.35)
+        end
+        GameTooltip:Show()
+    end)
+    hudMissingBar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    hudMissingBar:Hide()
+
+    -- Live update loop (0.15s throttle, only runs while HUD is visible!)
+    local elapsedAcc = 0
+    hudFrame:SetScript("OnUpdate", function(self, elapsed)
+        elapsedAcc = elapsedAcc + elapsed
+        if elapsedAcc >= 0.15 then
+            elapsedAcc = 0
+            RefreshHUD()
+        end
+    end)
+
+    -- Instant event triggers for snappy response
+    hudFrame:RegisterEvent("SPELL_UPDATE_COOLDOWN")
+    hudFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
+    hudFrame:RegisterEvent("UNIT_AURA")
+    hudFrame:SetScript("OnEvent", function(self, event, unit)
+        if not self:IsShown() then return end
+        if event == "UNIT_AURA" and unit ~= "player" and unit ~= "target" then return end
+        RefreshHUD()
+    end)
+
+    hudFrame:Hide()
+end
+
+-- ============================================================
+-- SYSTEM AI "NEW ACHIEVEMENT!" LEVEL-UP ALERT BANNER
+-- ============================================================
+local function CreateAlertBanner()
+    alertFrame = CreateFrame("Frame", "DungeonAnarchistsCookbookAlert", UIParent, "BackdropTemplate")
+    alertFrame:SetSize(480, 130)
+    alertFrame:SetPoint("TOP", UIParent, "TOP", 0, -90)
+    alertFrame:SetFrameStrata("DIALOG")
+    alertFrame:SetBackdrop(TOME_BG)
+    alertFrame:SetBackdropColor(0.08, 0.055, 0.04, 0.97)
+    alertFrame:SetMovable(true)
+    alertFrame:EnableMouse(true)
+    alertFrame:RegisterForDrag("LeftButton")
+    alertFrame:SetScript("OnDragStart", alertFrame.StartMoving)
+    alertFrame:SetScript("OnDragStop", alertFrame.StopMovingOrSizing)
+
+    -- Crimson/Gold glow top strip
+    local glow = alertFrame:CreateTexture(nil, "BACKGROUND")
+    glow:SetHeight(42)
+    glow:SetPoint("TOPLEFT", 6, -6)
+    glow:SetPoint("TOPRIGHT", -6, -6)
+    glow:SetColorTexture(0.32, 0.12, 0.04, 0.55)
+
+    -- Cookbook icon badge
+    local iconBg = CreateFrame("Frame", nil, alertFrame, "BackdropTemplate")
+    iconBg:SetSize(44, 44)
+    iconBg:SetPoint("TOPLEFT", 16, -16)
+    iconBg:SetBackdrop(FLAT_BG)
+    iconBg:SetBackdropColor(0, 0, 0, 1)
+    iconBg:SetBackdropBorderColor(1, 0.80, 0.2, 1)
+
+    local ic = iconBg:CreateTexture(nil, "ARTWORK")
+    ic:SetPoint("TOPLEFT", 2, -2)
+    ic:SetPoint("BOTTOMRIGHT", -2, 2)
+    ic:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+    ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    alertFrame.iconTex = ic
+
+    alertTitle = alertFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    alertTitle:SetPoint("TOPLEFT", iconBg, "TOPRIGHT", 12, -2)
+    alertTitle:SetWidth(385)
+    alertTitle:SetJustifyH("LEFT")
+
+    alertSub = alertFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    alertSub:SetPoint("TOPLEFT", alertTitle, "BOTTOMLEFT", 0, -3)
+    alertSub:SetWidth(385)
+    alertSub:SetJustifyH("LEFT")
+    alertSub:SetTextColor(1.0, 0.65, 0.25)
+
+    alertText = alertFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    alertText:SetPoint("TOPLEFT", iconBg, "BOTTOMLEFT", 0, -10)
+    alertText:SetWidth(442)
+    alertText:SetJustifyH("LEFT")
+    alertText:SetTextColor(0.95, 0.93, 0.88)
+
+    local okBtn = CreatePillButton(alertFrame, NS.L("UNDERSTOOD"), 96, 24, function()
+        alertFrame:Hide()
+    end)
+    okBtn:SetPoint("BOTTOMRIGHT", -16, 14)
+    alertFrame.okBtn = okBtn
+
+    local openBtn = CreatePillButton(alertFrame, NS.L("OPEN_COOKBOOK"), 112, 24, function()
+        alertFrame:Hide()
+        NS.DB.activeTab = "milestones"
+        if mainFrame then mainFrame:Show() end
+        NS.RefreshUI()
+    end)
+    openBtn:SetPoint("RIGHT", okBtn, "LEFT", -8, 0)
+    SetPillActive(openBtn, true, COL.ember[1], COL.ember[2], COL.ember[3])
+    alertFrame.openBtn = openBtn
+
+    alertFrame:Hide()
+end
+
+function NS.ShowAlertBanner(level, hits)
+    if not alertFrame then CreateAlertBanner() end
+    if alertFrame.okBtn then alertFrame.okBtn.label:SetText(NS.L("UNDERSTOOD")) end
+    if alertFrame.openBtn then alertFrame.openBtn.label:SetText(NS.L("OPEN_COOKBOOK")) end
+    local _, localizedClass = NS.GetPlayerInfo()
+    if alertFrame.iconTex then
+        alertFrame.iconTex:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+    end
+    alertTitle:SetText(string.format("|cffffd100NEW ACHIEVEMENT!|r  |cffffffff%s Level %d|r", localizedClass, level))
+    alertSub:SetText(NS.GetRandomAlertSubtitle())
+
+    local lines = {}
+    for i, m in ipairs(hits) do
+        if i <= 3 then
+            local s = string.format("• |cffffc857[%s]|r %s", m.category or "Unlock", m.title or "")
+            if m.detail and m.detail ~= "" then
+                s = s .. " — " .. m.detail
+            end
+            table.insert(lines, s)
+        end
+    end
+    alertText:SetText(table.concat(lines, "\n"))
+    local h = 104 + alertText:GetStringHeight()
+    alertFrame:SetHeight(math.max(126, h))
+    alertFrame:Show()
+    NS.PlayAlertSound()
+end
+
+function NS.ShowAchievementPopup(ach)
+    if not ach then return end
+    if not alertFrame then CreateAlertBanner() end
+    if alertFrame.okBtn then alertFrame.okBtn.label:SetText(NS.L("UNDERSTOOD")) end
+    if alertFrame.openBtn then alertFrame.openBtn.label:SetText(NS.L("OPEN_COOKBOOK")) end
+    if alertFrame.iconTex then
+        alertFrame.iconTex:SetTexture(ach.icon or "Interface\\Icons\\INV_Misc_Book_09")
+    end
+    alertTitle:SetText("|cffffd100NEW ACHIEVEMENT!|r  |cffff8c00" .. (ach.name or "") .. "|r")
+    alertSub:SetText("System AI (" .. (ach.category or "Crawl") .. "):")
+    alertText:SetText(string.format("\"%s\"\n\n|cffffd100REWARD:|r |cffffffff%s|r", ach.aiText or "", ach.reward or "Nothing."))
+    local h = 108 + alertText:GetStringHeight()
+    alertFrame:SetHeight(math.max(132, h))
+    alertFrame:Show()
+    NS.PlayAlertSound()
+end
+
+-- ============================================================
+-- CIRCULAR WOW MINIMAP-STYLE COOKBOOK BUTTON
+-- ============================================================
+local function CreateMinimapButton()
+    minimapBtn = CreateFrame("Button", "DungeonAnarchistsCookbookMinimapBtn", UIParent)
+    minimapBtn:SetSize(34, 34)
+    minimapBtn:SetPoint("TOPRIGHT", Minimap or UIParent, "BOTTOMLEFT", -8, 10)
+    minimapBtn:SetFrameStrata("MEDIUM")
+    minimapBtn:SetMovable(true)
+    minimapBtn:EnableMouse(true)
+    minimapBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    minimapBtn:RegisterForDrag("LeftButton")
+    minimapBtn:SetClampedToScreen(true)
+    minimapBtn:SetScript("OnDragStart", minimapBtn.StartMoving)
+    minimapBtn:SetScript("OnDragStop", minimapBtn.StopMovingOrSizing)
+
+    local bg = minimapBtn:CreateTexture(nil, "BACKGROUND")
+    bg:SetSize(22, 22)
+    bg:SetPoint("CENTER", 0, 0)
+    bg:SetColorTexture(0.05, 0.03, 0.05, 1)
+
+    local icon = minimapBtn:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(21, 21)
+    icon:SetPoint("CENTER", 0, 0)
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    local border = minimapBtn:CreateTexture(nil, "OVERLAY")
+    border:SetSize(54, 54)
+    border:SetPoint("TOPLEFT", -1, 1)
+    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+
+    local hl = minimapBtn:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(minimapBtn)
+    hl:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    hl:SetBlendMode("ADD")
+
+    minimapBtn:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then
+            NS.ToggleHUD()
+        else
+            NS.ToggleMainFrame()
+        end
+    end)
+
+    minimapBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine("Dungeon Anarchist's Cookbook", 1, 0.55, 0.12)
+        GameTooltip:AddLine("25th Edition — WoW: Forever", 0.85, 0.72, 0.45)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(NS.L("MM_LEFT"), 1, 1, 1)
+        GameTooltip:AddLine(NS.L("MM_RIGHT"), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(NS.L("MM_DRAG"), 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    minimapBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- ============================================================
+-- MAIN WINDOW REFRESH & BUILD
+-- ============================================================
+function NS.RefreshUI()
+    if not mainFrame then return end
+
+    local classData, classToken = NS.GetActiveClassData()
+    local modeData, mode = NS.GetActiveModeData()
+    local variant, vIdx = NS.GetActiveVariant()
+    local playerClass, _, playerLevel, playerName = NS.GetPlayerInfo()
+    local r, g, b, colorHex = NS.GetClassColor(classToken)
+
+    -- Header banner text & class-tinted glow
+    local subText
+    if classToken == playerClass then
+        subText = string.format(NS.L("CRAWLER_SUB"), colorHex, playerName, colorHex, classData and classData.name or classToken, playerLevel, NS.Edition)
+    else
+        subText = string.format(NS.L("PREVIEW_SUB"), colorHex, classData and classData.name or classToken, playerClass, playerLevel)
+    end
+    mainFrame.subFS:SetText(subText)
+    headerGlow:SetColorTexture(r * 0.25, g * 0.25, b * 0.25, 0.35)
+    classLabel:SetText("|c" .. colorHex .. (classData and classData.name or classToken) .. "|r")
+
+    if langBtn then
+        langBtn.label:SetText(NS.GetLang() == "en" and "EN" or "DA")
+    end
+    if myClsBtn then
+        myClsBtn.label:SetText(NS.L("MY_CLASS"))
+    end
+    if alertCheckBtn then
+        alertCheckBtn.label:SetText(NS.DB.showAlerts and NS.L("AI_ALERTS_ON") or NS.L("AI_ALERTS_OFF"))
+    end
+    if kbToggleBtn then
+        kbToggleBtn.label:SetText((NS.DB.showKeybinds ~= false) and NS.L("KEYBINDS_ON") or NS.L("KEYBINDS_OFF"))
+    end
+
+    -- Mode buttons
+    SetPillActive(modeBtnLev, mode == "leveling", 0.15, 0.68, 0.98)
+    SetPillActive(modeBtnEnd, mode == "endgame", 0.88, 0.36, 0.16)
+    SetPillActive(hudToggleBtn, NS.DB.showHUD == true, 0.20, 0.80, 0.45)
+
+    -- Rebuild variant buttons dynamically (auto-wraps cleanly, shifts tabs below!)
+    for _, vb in ipairs(variantButtons) do
+        vb:Hide()
+        vb:SetParent(nil)
+    end
+    wipe(variantButtons)
+
+    local vx = 18
+    local vy = -96
+    local maxW = mainFrame:GetWidth() - 36
+    if modeData and modeData.variants then
+        for i, v in ipairs(modeData.variants) do
+            local w = math.max(86, math.min(200, (#v.name * 6.8) + 26))
+            if vx + w > maxW and vx > 18 then
+                vx = 18
+                vy = vy - 28
+            end
+            local idx = i
+            local vb = CreatePillButton(mainFrame, v.name, w, 23, function()
+                NS.DB.variantIndex = idx
+                NS.DB.hudSectionIndex = 1
+                NS.RefreshUI()
+            end)
+            vb:SetPoint("TOPLEFT", vx, vy)
+            SetPillActive(vb, i == vIdx, r, g, b)
+            table.insert(variantButtons, vb)
+            vx = vx + w + 6
+        end
+    end
+
+    -- Position tabs & scroll container dynamically below variant rows so nothing ever overlaps!
+    local tabY = vy - 34
+    tabButtons.rotation:ClearAllPoints()
+    tabButtons.rotation:SetPoint("TOPLEFT", 18, tabY)
+    tabButtons.talents:ClearAllPoints()
+    tabButtons.talents:SetPoint("LEFT", tabButtons.rotation, "RIGHT", 5, 0)
+    tabButtons.milestones:ClearAllPoints()
+    tabButtons.milestones:SetPoint("LEFT", tabButtons.talents, "RIGHT", 5, 0)
+    tabButtons.achievements:ClearAllPoints()
+    tabButtons.achievements:SetPoint("LEFT", tabButtons.milestones, "RIGHT", 5, 0)
+
+    scrollContainer:ClearAllPoints()
+    scrollContainer:SetPoint("TOPLEFT", 18, tabY - 32)
+    scrollContainer:SetPoint("BOTTOMRIGHT", -18, 34)
+
+    -- Update Tabs
+    local activeMilestones = NS.GetMilestonesForLevel(classToken, playerLevel)
+    local msTitle = (#activeMilestones > 0 and classToken == playerClass)
+        and ("Milestones |cffffd100(" .. #activeMilestones .. ")|r")
+        or "Milestones"
+    tabButtons.milestones.label:SetText(msTitle)
+
+    if NS.GetAchievementCounts then
+        local uCnt, tCnt = NS.GetAchievementCounts()
+        tabButtons.achievements.label:SetText(string.format("AI Ach (%d/%d)", uCnt, tCnt))
+    end
+
+    for key, tb in pairs(tabButtons) do
+        SetPillActive(tb, NS.DB.activeTab == key, COL.gold[1], COL.gold[2], COL.gold[3])
+    end
+
+    -- Refresh random DCC quote in footer
+    if footerQuoteFS then
+        footerQuoteFS:SetText(NS.GetRandomQuote())
+    end
+
+    -- Render Scroll Content
+    ClearDynamicWidgets()
+    local contentW = scrollFrame:GetWidth() - 8
+    contentChild:SetWidth(contentW)
+    local totalH = 100
+
+    if NS.DB.activeTab == "rotation" then
+        totalH = RenderRotationTab(contentChild, variant, contentW)
+    elseif NS.DB.activeTab == "talents" then
+        totalH = RenderTalentsTab(contentChild, variant, contentW)
+    elseif NS.DB.activeTab == "achievements" then
+        totalH = RenderAchievementsTab(contentChild, contentW)
+    else
+        totalH = RenderMilestonesTab(contentChild, classData, contentW)
+    end
+
+    contentChild:SetHeight(math.max(scrollFrame:GetHeight(), totalH))
+    scrollFrame:SetVerticalScroll(0)
+
+    RefreshHUD()
+end
+
+function NS.BuildUI()
+    if mainFrame then return end
+
+    mainFrame = CreateFrame("Frame", "DungeonAnarchistsCookbookFrame", UIParent, "BackdropTemplate")
+    mainFrame:SetSize(610, 560)
+    mainFrame:SetPoint("CENTER")
+    mainFrame:SetFrameStrata("HIGH")
+    mainFrame:SetBackdrop(TOME_BG)
+    mainFrame:SetBackdropColor(COL.bg[1], COL.bg[2], COL.bg[3], COL.bg[4])
+    mainFrame:SetMovable(true)
+    mainFrame:EnableMouse(true)
+    mainFrame:RegisterForDrag("LeftButton")
+    mainFrame:SetClampedToScreen(true)
+    mainFrame:SetScript("OnDragStart", mainFrame.StartMoving)
+    mainFrame:SetScript("OnDragStop", mainFrame.StopMovingOrSizing)
+    tinsert(UISpecialFrames, "DungeonAnarchistsCookbookFrame")
+
+    -- Header Banner Background
+    local headerBg = mainFrame:CreateTexture(nil, "BACKGROUND")
+    headerBg:SetHeight(56)
+    headerBg:SetPoint("TOPLEFT", 6, -6)
+    headerBg:SetPoint("TOPRIGHT", -6, -6)
+    headerBg:SetColorTexture(COL.headerBg[1], COL.headerBg[2], COL.headerBg[3], 1)
+
+    headerGlow = mainFrame:CreateTexture(nil, "BORDER")
+    headerGlow:SetHeight(56)
+    headerGlow:SetPoint("TOPLEFT", 6, -6)
+    headerGlow:SetPoint("TOPRIGHT", -6, -6)
+    headerGlow:SetColorTexture(0.3, 0.15, 0.05, 0.35)
+
+    local headerLine = mainFrame:CreateTexture(nil, "OVERLAY")
+    headerLine:SetHeight(1)
+    headerLine:SetPoint("TOPLEFT", 6, -62)
+    headerLine:SetPoint("TOPRIGHT", -6, -62)
+    headerLine:SetColorTexture(COL.gold[1] * 0.7, COL.gold[2] * 0.7, COL.gold[3] * 0.7, 0.9)
+
+    -- Tome Emblem Icon
+    local emblemBg = CreateFrame("Frame", nil, mainFrame, "BackdropTemplate")
+    emblemBg:SetSize(38, 38)
+    emblemBg:SetPoint("TOPLEFT", 16, -15)
+    emblemBg:SetBackdrop(FLAT_BG)
+    emblemBg:SetBackdropColor(0, 0, 0, 1)
+    emblemBg:SetBackdropBorderColor(COL.gold[1], COL.gold[2], COL.gold[3], 1)
+
+    local emblem = emblemBg:CreateTexture(nil, "ARTWORK")
+    emblem:SetPoint("TOPLEFT", 1, -1)
+    emblem:SetPoint("BOTTOMRIGHT", -1, 1)
+    emblem:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+    emblem:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    -- Title & Subtitle
+    local titleFS = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    titleFS:SetPoint("TOPLEFT", emblemBg, "TOPRIGHT", 10, -1)
+    titleFS:SetText("|cffff8c00DUNGEON ANARCHIST'S COOKBOOK|r")
+
+    mainFrame.subFS = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    mainFrame.subFS:SetPoint("TOPLEFT", titleFS, "BOTTOMLEFT", 0, -3)
+
+    -- Close button & Language toggle (EN / DA)
+    local closeBtn = CreatePillButton(mainFrame, "X", 26, 24, function() mainFrame:Hide() end)
+    closeBtn:SetPoint("TOPRIGHT", -14, -18)
+
+    langBtn = CreatePillButton(mainFrame, NS.GetLang() == "en" and "EN" or "DA", 34, 24, function()
+        local nextLang = (NS.GetLang() == "en") and "da" or "en"
+        NS.SetLang(nextLang)
+    end)
+    langBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+    langBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine("Language / Sprog", 1, 0.82, 0)
+        GameTooltip:AddLine("Click to switch between English (EN) and Dansk (DA)", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    langBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- Top Control Row (y = -68)
+    modeBtnLev = CreatePillButton(mainFrame, "Leveling", 82, 22, function()
+        NS.DB.mode = "leveling"
+        NS.DB.variantIndex = 1
+        NS.DB.hudSectionIndex = 1
+        NS.RefreshUI()
+    end)
+    modeBtnLev:SetPoint("TOPLEFT", 18, -68)
+
+    modeBtnEnd = CreatePillButton(mainFrame, "Endgame", 82, 22, function()
+        NS.DB.mode = "endgame"
+        NS.DB.variantIndex = 1
+        NS.DB.hudSectionIndex = 1
+        NS.RefreshUI()
+    end)
+    modeBtnEnd:SetPoint("LEFT", modeBtnLev, "RIGHT", 6, 0)
+
+    local prevCls = CreatePillButton(mainFrame, "<", 22, 22, function()
+        local cur = NS.DB.viewClass
+        local idx = 1
+        for i, c in ipairs(NS.ClassOrder) do if c == cur then idx = i break end end
+        idx = idx - 1
+        if idx < 1 then idx = #NS.ClassOrder end
+        NS.DB.viewClass = NS.ClassOrder[idx]
+        NS.DB.variantIndex = 1
+        NS.DB.hudSectionIndex = 1
+        NS.RefreshUI()
+    end)
+    prevCls:SetPoint("LEFT", modeBtnEnd, "RIGHT", 18, 0)
+
+    classLabel = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    classLabel:SetPoint("LEFT", prevCls, "RIGHT", 6, 0)
+    classLabel:SetWidth(68)
+    classLabel:SetJustifyH("CENTER")
+
+    local nextCls = CreatePillButton(mainFrame, ">", 22, 22, function()
+        local cur = NS.DB.viewClass
+        local idx = 1
+        for i, c in ipairs(NS.ClassOrder) do if c == cur then idx = i break end end
+        idx = (idx % #NS.ClassOrder) + 1
+        NS.DB.viewClass = NS.ClassOrder[idx]
+        NS.DB.variantIndex = 1
+        NS.DB.hudSectionIndex = 1
+        NS.RefreshUI()
+    end)
+    nextCls:SetPoint("LEFT", classLabel, "RIGHT", 6, 0)
+
+    myClsBtn = CreatePillButton(mainFrame, NS.L("MY_CLASS"), 74, 22, function()
+        NS.DB.viewClass = select(1, NS.GetPlayerInfo())
+        NS.DB.variantIndex = 1
+        NS.DB.hudSectionIndex = 1
+        NS.RefreshUI()
+    end)
+    myClsBtn:SetPoint("LEFT", nextCls, "RIGHT", 6, 0)
+
+    hudToggleBtn = CreatePillButton(mainFrame, "Mini HUD", 82, 22, function()
+        NS.ToggleHUD()
+    end)
+    hudToggleBtn:SetPoint("TOPRIGHT", -18, -68)
+
+    -- Main Content Tabs (4 sleek tabs with WoW icons!)
+    local tabRot = CreatePillButton(mainFrame, "Rotation", 136, 26, function()
+        NS.DB.activeTab = "rotation"
+        NS.RefreshUI()
+    end, "Interface\\Icons\\Ability_DualWield")
+
+    local tabTal = CreatePillButton(mainFrame, "Talents", 136, 26, function()
+        NS.DB.activeTab = "talents"
+        NS.RefreshUI()
+    end, "Interface\\Icons\\INV_Misc_Book_11")
+
+    local tabMil = CreatePillButton(mainFrame, "Milestones", 142, 26, function()
+        NS.DB.activeTab = "milestones"
+        NS.RefreshUI()
+    end, "Interface\\Icons\\INV_Misc_Map_01")
+
+    local tabAch = CreatePillButton(mainFrame, "AI Ach", 145, 26, function()
+        NS.DB.activeTab = "achievements"
+        NS.RefreshUI()
+    end, "Interface\\Icons\\INV_Crown_01")
+
+    tabButtons = {
+        rotation = tabRot,
+        talents = tabTal,
+        milestones = tabMil,
+        achievements = tabAch,
+    }
+
+    -- Recessed Scroll Container
+    scrollContainer = CreateFrame("Frame", nil, mainFrame, "BackdropTemplate")
+    scrollContainer:SetBackdrop(FLAT_BG)
+    scrollContainer:SetBackdropColor(COL.panelBg[1], COL.panelBg[2], COL.panelBg[3], COL.panelBg[4])
+    scrollContainer:SetBackdropBorderColor(COL.gold[1] * 0.4, COL.gold[2] * 0.4, COL.gold[3] * 0.4, 0.9)
+
+    scrollFrame = CreateFrame("ScrollFrame", "DungeonAnarchistsCookbookScroll", scrollContainer, "UIPanelScrollFrameTemplate")
+    scrollFrame:SetPoint("TOPLEFT", 6, -6)
+    scrollFrame:SetPoint("BOTTOMRIGHT", -26, 6)
+
+    contentChild = CreateFrame("Frame", nil, scrollFrame)
+    contentChild:SetSize(530, 400)
+    scrollFrame:SetScrollChild(contentChild)
+
+    -- Footer with DCC quote, HUD Scale (- / 100% / +), Keybinds toggle & Alert toggle
+    footerQuoteFS = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    footerQuoteFS:SetPoint("BOTTOMLEFT", 18, 13)
+    footerQuoteFS:SetWidth(235)
+    footerQuoteFS:SetJustifyH("LEFT")
+    footerQuoteFS:SetTextColor(0.72, 0.65, 0.52)
+
+    alertCheckBtn = CreatePillButton(mainFrame, "AI Alerts: TIL", 96, 19, function(self)
+        NS.DB.showAlerts = not NS.DB.showAlerts
+        self.label:SetText(NS.DB.showAlerts and "AI Alerts: TIL" or "AI Alerts: FRA")
+    end)
+    alertCheckBtn:SetPoint("BOTTOMRIGHT", -18, 9)
+    alertCheckBtn.label:SetText(NS.DB.showAlerts and "AI Alerts: TIL" or "AI Alerts: FRA")
+
+    kbToggleBtn = CreatePillButton(mainFrame, "Keybinds: TIL", 92, 19, function(self)
+        NS.DB.showKeybinds = not NS.DB.showKeybinds
+        self.label:SetText(NS.DB.showKeybinds and "Keybinds: TIL" or "Keybinds: FRA")
+        if NS.RefreshKeybinds then NS.RefreshKeybinds() end
+        RefreshHUD()
+    end)
+    kbToggleBtn:SetPoint("RIGHT", alertCheckBtn, "LEFT", -6, 0)
+    kbToggleBtn.label:SetText((NS.DB and NS.DB.showKeybinds ~= false) and "Keybinds: TIL" or "Keybinds: FRA")
+
+    local scalePlusBtn = CreatePillButton(mainFrame, "+", 20, 19, function()
+        NS.SetHUDScale(((NS.DB and NS.DB.hudScale) or 1.0) + 0.1)
+    end)
+    scalePlusBtn:SetPoint("RIGHT", kbToggleBtn, "LEFT", -6, 0)
+
+    hudScaleLabel = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hudScaleLabel:SetPoint("RIGHT", scalePlusBtn, "LEFT", -4, 0)
+    hudScaleLabel:SetWidth(34)
+    hudScaleLabel:SetJustifyH("CENTER")
+    hudScaleLabel:SetText(string.format("%d%%", math.floor(((NS.DB and NS.DB.hudScale) or 1.0) * 100 + 0.5)))
+
+    local scaleMinusBtn = CreatePillButton(mainFrame, "-", 20, 19, function()
+        NS.SetHUDScale(((NS.DB and NS.DB.hudScale) or 1.0) - 0.1)
+    end)
+    scaleMinusBtn:SetPoint("RIGHT", hudScaleLabel, "LEFT", -4, 0)
+
+    local scaleHdr = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    scaleHdr:SetPoint("RIGHT", scaleMinusBtn, "LEFT", -4, 0)
+    scaleHdr:SetText("HUD:")
+
+    mainFrame:Hide()
+
+    CreateHUD()
+    CreateAlertBanner()
+    CreateMinimapButton()
+    NS.RefreshUI()
+end
+
+function NS.ToggleMainFrame()
+    if not mainFrame then NS.BuildUI() end
+    if mainFrame:IsShown() then
+        mainFrame:Hide()
+    else
+        if NS.UnlockAchievement then
+            NS.UnlockAchievement("open_cookbook")
+        end
+        NS.RefreshUI()
+        mainFrame:Show()
+    end
+end
+
+function NS.ToggleHUD()
+    if not hudFrame then NS.BuildUI() end
+    NS.DB.showHUD = not NS.DB.showHUD
+    RefreshHUD()
+    if mainFrame and mainFrame:IsShown() then
+        NS.RefreshUI()
+    end
+end
+
+function NS.ResetPositions()
+    if mainFrame then
+        mainFrame:ClearAllPoints()
+        mainFrame:SetPoint("CENTER")
+    end
+    if hudFrame then
+        hudFrame:ClearAllPoints()
+        hudFrame:SetPoint("RIGHT", UIParent, "RIGHT", -30, 60)
+    end
+    if minimapBtn then
+        minimapBtn:ClearAllPoints()
+        minimapBtn:SetPoint("TOPRIGHT", Minimap or UIParent, "BOTTOMLEFT", -8, 10)
+    end
+end
