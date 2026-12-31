@@ -644,24 +644,28 @@ end
 -- ============================================================
 local CLASS_BUFF_GROUPS = {
     WARLOCK = {
-        needPet = true,
+        petSpells = { "Summon Succubus", "Summon Voidwalker", "Summon Imp", "Summon Felhunter" },
         buffs = { "Fel Armor", "Demon Armor", "Demon Skin" },
     },
     HUNTER = {
-        needPet = true,
+        petSpells = { "Call Pet" },
         buffs = { "Aspect of the Hawk", "Aspect of the Monkey", "Aspect of the Viper", "Aspect of the Cheetah" },
     },
     MAGE = {
         buffs = { "Arcane Intellect", "Arcane Brilliance" },
+        buffsSelf = true,
         buffs2 = { "Molten Armor", "Ice Armor", "Mage Armor", "Frost Armor" },
     },
     PRIEST = {
         buffs = { "Power Word: Fortitude", "Prayer of Fortitude" },
+        buffsSelf = true,
         buffs2 = { "Inner Fire" },
     },
     DRUID = {
         buffs = { "Mark of the Wild", "Gift of the Wild" },
+        buffsSelf = true,
         buffs2 = { "Thorns" },
+        buffs2Self = true,
     },
     WARRIOR = {
         buffs = { "Battle Shout" },
@@ -671,6 +675,7 @@ local CLASS_BUFF_GROUPS = {
     },
     PALADIN = {
         buffs = { "Blessing of Might", "Blessing of Wisdom", "Blessing of Kings", "Greater Blessing of Might", "Greater Blessing of Wisdom", "Greater Blessing of Kings" },
+        buffsSelf = true,
     },
     ROGUE = {
         needPoison = true,
@@ -695,8 +700,7 @@ function NS.GetMissingClassReminders()
     local reminders = {}
     if NS.DB and NS.DB.showBuffReminder == false then return reminders end
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return reminders end
-    -- In WoW: Forever 1.60.1, player buff names become secret values in combat —
-    -- only check long-term self-buffs/pet out of combat so we never falsely nag mid-fight!
+    -- Only check long-term self-buffs/pet out of combat (avoids 1.60.1 secret auras + combat lockdown)
     if UnitAffectingCombat and UnitAffectingCombat("player") then return reminders end
 
     local classToken, _, playerLevel = NS.GetPlayerInfo()
@@ -704,14 +708,19 @@ function NS.GetMissingClassReminders()
     if not cfg then return reminders end
 
     -- Pet check (Warlock / Hunter — skip Hunter Lone Wolf variant!)
-    if cfg.needPet then
+    if cfg.petSpells then
         local variant = NS.GetActiveVariant and NS.GetActiveVariant()
         local isLoneWolf = variant and variant.name and variant.name:lower():find("lone wolf")
-        if not isLoneWolf then
-            local knowsPet = NS.IsAbilityKnown(0, "Summon Imp") or NS.IsAbilityKnown(0, "Summon Voidwalker")
-                or NS.IsAbilityKnown(0, "Summon Succubus") or NS.IsAbilityKnown(0, "Call Pet")
-            if knowsPet and (not UnitExists("pet") or UnitIsDead("pet")) then
-                table.insert(reminders, NS.L("MISSING_PET"))
+        if not isLoneWolf and (not UnitExists("pet") or UnitIsDead("pet")) then
+            for _, pSpell in ipairs(cfg.petSpells) do
+                if NS.IsAbilityKnown(0, pSpell) then
+                    table.insert(reminders, {
+                        label = NS.L("MISSING_PET"),
+                        spell = pSpell,
+                        selfTarget = false,
+                    })
+                    break
+                end
             end
         end
     end
@@ -720,14 +729,22 @@ function NS.GetMissingClassReminders()
     if cfg.needPoison and playerLevel >= 20 and GetWeaponEnchantInfo then
         local ok, hasMH = pcall(GetWeaponEnchantInfo)
         if ok and not hasMH then
-            table.insert(reminders, "Weapon Poison")
+            table.insert(reminders, {
+                label = "Weapon Poison",
+                spell = nil,
+                selfTarget = false,
+            })
         end
     end
 
     local m1 = CheckBuffGroup(cfg.buffs)
-    if m1 then table.insert(reminders, m1) end
+    if m1 then
+        table.insert(reminders, { label = m1, spell = m1, selfTarget = cfg.buffsSelf == true })
+    end
     local m2 = CheckBuffGroup(cfg.buffs2)
-    if m2 then table.insert(reminders, m2) end
+    if m2 then
+        table.insert(reminders, { label = m2, spell = m2, selfTarget = cfg.buffs2Self == true })
+    end
 
     return reminders
 end
