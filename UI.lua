@@ -67,7 +67,7 @@ local minimapBtn
 local variantButtons = {}
 local tabButtons = {}
 local dynamicWidgets = {}
-local modeBtnLev, modeBtnEnd, classLabel, hudToggleBtn, alertCheckBtn, footerQuoteFS, headerGlow, langBtn, myClsBtn
+local modeBtnLev, modeBtnEnd, classLabel, hudToggleBtn, alertCheckBtn, footerQuoteFS, headerGlow, langBtn, myClsBtn, crawlerBtn
 
 local function ClearDynamicWidgets()
     for _, w in ipairs(dynamicWidgets) do
@@ -1203,6 +1203,113 @@ local function RenderGearTab(parent, classToken, variant, width)
     return math.abs(y) + 16
 end
 
+local function RenderCrawlersTab(parent, width)
+    local y = -8
+    local crawlers = NS.GetAllCrawlersSorted and NS.GetAllCrawlersSorted() or {}
+    local _, myKey = nil, nil
+    if NS.GetMyCrawlerEntry then
+        _, myKey = NS.GetMyCrawlerEntry()
+    end
+
+    -- Header Card
+    local hdr = CreateCard(parent, width - 12, 66, 6, y)
+    hdr:SetBackdropColor(0.14, 0.10, 0.06, 0.98)
+    hdr:SetBackdropBorderColor(COL.gold[1], COL.gold[2], COL.gold[3], 0.95)
+
+    local hTitle = hdr:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    hTitle:SetPoint("TOPLEFT", 10, -8)
+    hTitle:SetText("|cffffc857" .. NS.L("CRAWLER_REG_HDR") .. "|r  |cffaaaaaa(" .. #crawlers .. ")|r")
+
+    local hSub = hdr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hSub:SetPoint("TOPLEFT", 10, -25)
+    hSub:SetWidth(width - 156)
+    hSub:SetJustifyH("LEFT")
+    hSub:SetText("|cffc9bfae" .. NS.L("CRAWLER_REG_SUB") .. "|r")
+
+    local syncBtn = CreatePillButton(hdr, NS.L("CRAWLER_SYNC_BTN"), 122, 24, function()
+        if NS.RequestCrawlerSync then NS.RequestCrawlerSync() end
+        NS.Print(NS.L("CRAWLER_SYNC_MSG"))
+        NS.RefreshUI()
+    end)
+    syncBtn:SetPoint("RIGHT", -10, 0)
+    SetPillActive(syncBtn, true, COL.gold[1], COL.gold[2], COL.gold[3])
+    y = y - 74
+
+    -- Crawler List Cards
+    for _, item in ipairs(crawlers) do
+        local e = item.entry
+        local isMe = (myKey and item.key == myKey)
+        local isFounder = (e.founder == true)
+        local hasPet = (e.pet and e.pet ~= "")
+        local cardH = hasPet and 52 or 40
+
+        local card = CreateCard(parent, width - 12, cardH, 6, y)
+        if isFounder then
+            card:SetBackdropColor(0.16, 0.11, 0.05, 0.97)
+            card:SetBackdropBorderColor(COL.gold[1], COL.gold[2], COL.gold[3], 0.95)
+        elseif isMe then
+            card:SetBackdropColor(0.10, 0.14, 0.09, 0.96)
+            card:SetBackdropBorderColor(0.22, 0.85, 0.48, 0.9)
+        end
+
+        -- Crawler # Pill
+        local numBadge = CreateFrame("Frame", nil, card, "BackdropTemplate")
+        numBadge:SetSize(52, 24)
+        numBadge:SetPoint("LEFT", 8, 0)
+        numBadge:SetBackdrop(FLAT_BG)
+        if isFounder then
+            numBadge:SetBackdropColor(0.32, 0.19, 0.04, 1)
+            numBadge:SetBackdropBorderColor(COL.gold[1], COL.gold[2], COL.gold[3], 1)
+        else
+            numBadge:SetBackdropColor(0.12, 0.10, 0.09, 1)
+            numBadge:SetBackdropBorderColor(COL.border[1], COL.border[2], COL.border[3], 0.9)
+        end
+        local numFS = numBadge:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        numFS:SetPoint("CENTER", 0, 0)
+        numFS:SetText(string.format("%s#%d|r", isFounder and "|cffffd100" or "|cffd8cfc2", e.num or 3))
+
+        -- Name + Companion Pet + Class Color
+        local _, _, _, colorHex = NS.GetClassColor(e.class or "WARRIOR")
+        local displayName = NS.FormatCrawlerName and NS.FormatCrawlerName(e) or (e.name or "?")
+        local tags = {}
+        if e.title and e.title ~= "" then
+            table.insert(tags, "|cffffc857[" .. e.title .. "]|r")
+        end
+        if isMe then
+            table.insert(tags, "|cff2ee58a" .. NS.L("CRAWLER_YOU") .. "|r")
+        end
+        local tagStr = (#tags > 0) and ("  " .. table.concat(tags, " ")) or ""
+
+        local nameFS = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        nameFS:SetPoint("TOPLEFT", numBadge, "TOPRIGHT", 10, hasPet and 7 or 2)
+        nameFS:SetText(string.format("|c%s%s|r%s", colorHex, displayName, tagStr))
+
+        -- Details line (Class, Level, Realm, Companion Pet)
+        local cData = NS.Data and NS.Data[e.class or ""]
+        local clsLabel = (cData and cData.name) or (e.class or "")
+        local lvlPart = (e.level and e.level > 0) and ("Lvl " .. e.level .. " ") or ""
+        local realmPart = (e.realm and e.realm ~= "" and e.realm ~= "Forever") and (" • " .. e.realm) or ""
+        local subFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        subFS:SetPoint("TOPLEFT", nameFS, "BOTTOMLEFT", 0, -2)
+        subFS:SetText(string.format("|cffc4b9a6%s%s%s|r", lvlPart, clsLabel, realmPart))
+
+        if hasPet then
+            local petFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            petFS:SetPoint("TOPLEFT", subFS, "BOTTOMLEFT", 0, -1)
+            petFS:SetText("|cff66e0ff" .. string.format(NS.L("CRAWLER_COMPANION"), e.pet) .. "|r")
+        end
+
+        -- Version on right
+        local verFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        verFS:SetPoint("RIGHT", -10, 0)
+        verFS:SetText("|cff888076v" .. (e.version or NS.Version or "1.5.0") .. "|r")
+
+        y = y - (cardH + 6)
+    end
+
+    return math.abs(y) + 16
+end
+
 -- ============================================================
 -- DYNAMIC ROTATION FLOW HUD (Live Cooldowns, Known Spells & Missing Alerts!)
 -- ============================================================
@@ -2125,6 +2232,10 @@ function NS.RefreshUI()
     for key, tb in pairs(tabButtons) do
         SetPillActive(tb, NS.DB.activeTab == key, COL.gold[1], COL.gold[2], COL.gold[3])
     end
+    if crawlerBtn and NS.GetMyCrawlerBadge then
+        crawlerBtn.label:SetText(NS.GetMyCrawlerBadge())
+        SetPillActive(crawlerBtn, NS.DB.activeTab == "crawlers", COL.gold[1], COL.gold[2], COL.gold[3])
+    end
 
     -- Refresh random DCC quote in footer
     if footerQuoteFS then
@@ -2145,6 +2256,8 @@ function NS.RefreshUI()
         totalH = RenderGearTab(contentChild, classToken, variant, contentW)
     elseif NS.DB.activeTab == "achievements" then
         totalH = RenderAchievementsTab(contentChild, contentW)
+    elseif NS.DB.activeTab == "crawlers" then
+        totalH = RenderCrawlersTab(contentChild, contentW)
     else
         totalH = RenderMilestonesTab(contentChild, classData, contentW)
     end
@@ -2232,6 +2345,28 @@ function NS.BuildUI()
         GameTooltip:Show()
     end)
     langBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- Crawler # Badge Button (opens System AI Crawler Registry!)
+    crawlerBtn = CreatePillButton(mainFrame, NS.GetMyCrawlerBadge and NS.GetMyCrawlerBadge() or "Crawler", 86, 24, function()
+        NS.DB.activeTab = (NS.DB.activeTab == "crawlers") and "rotation" or "crawlers"
+        NS.RefreshUI()
+    end)
+    crawlerBtn:SetPoint("RIGHT", langBtn, "LEFT", -6, 0)
+    crawlerBtn:SetScript("OnEnter", function(self)
+        local myEntry = NS.GetMyCrawlerEntry and NS.GetMyCrawlerEntry()
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        if myEntry then
+            local titleStr = myEntry.title and (" — " .. myEntry.title) or ""
+            GameTooltip:AddLine(string.format("Crawler #%d: %s%s", myEntry.num or 3, NS.FormatCrawlerName(myEntry), titleStr), 1, 0.82, 0)
+            if myEntry.pet and myEntry.pet ~= "" then
+                GameTooltip:AddLine(string.format(NS.L("CRAWLER_COMPANION"), myEntry.pet), 0.4, 0.88, 1)
+            end
+        end
+        GameTooltip:AddLine(string.format(NS.L("CRAWLER_TOTAL"), NS.GetCrawlerCount and NS.GetCrawlerCount() or 0), 0.9, 0.86, 0.78)
+        GameTooltip:AddLine(NS.L("CRAWLER_CLICK_TIP"), 0.2, 0.95, 0.5)
+        GameTooltip:Show()
+    end)
+    crawlerBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Top Control Row (y = -68)
     modeBtnLev = CreatePillButton(mainFrame, "Leveling", 70, 22, function()
