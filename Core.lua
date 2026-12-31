@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.1.2"
+NS.Version = "1.1.3"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
@@ -332,7 +332,7 @@ SlashCmdList["DUNGEONANARCHISTSCOOKBOOK"] = function(msg)
         if NS.CycleAnnounceMode then NS.CycleAnnounceMode() end
     elseif msg:match("^announce%s+(%a+)$") then
         local m = msg:match("^announce%s+(%a+)$")
-        if NS.DB and (m == "off" or m == "party" or m == "guild" or m == "say") then
+        if NS.DB and (m == "off" or m == "party" or m == "guild") then
             NS.DB.announceMode = m
             NS.Print(string.format(NS.L("ANNOUNCE_SET"), m:upper()))
             if NS.RefreshUI then NS.RefreshUI() end
