@@ -8,6 +8,7 @@ NS.Locales = {
         -- Tabs & Modes
         TAB_ROTATION       = "Rotation",
         TAB_TALENTS        = "Talents",
+        TAB_GEAR           = "Gear",
         TAB_MILESTONES     = "Milestones",
         TAB_ACHIEVEMENTS   = "AI Ach",
         MODE_LEVELING      = "Leveling",
@@ -24,6 +25,16 @@ NS.Locales = {
         AI_ALERTS_OFF      = "AI Alerts: OFF",
         KEYBINDS_ON        = "Keybinds: ON",
         KEYBINDS_OFF       = "Keybinds: OFF",
+        COMBAT_HUD_ON      = "Combat-Only: ON",
+        COMBAT_HUD_OFF     = "Combat-Only: OFF",
+        BUFF_REMIND_ON     = "Buff Alerts: ON",
+        BUFF_REMIND_OFF    = "Buff Alerts: OFF",
+        MISSING_BUFF       = "Missing Buff:",
+        MISSING_PET        = "No active Pet!",
+        UNSPENT_TALENTS    = "%d Unspent Talent Pt(s)! (Press N)",
+        GEAR_CAMP_REC_HDR  = "Recommended WoW: Forever Campfire Professions:",
+        GEAR_DUNGEONS_HDR  = "Dungeon Chase Gear (By Level Range):",
+        GEAR_CAMP_REF_HDR  = "WoW: Forever Campfire Buff Reference:",
         HUD_LABEL          = "HUD:",
 
         -- Rotation Tab
@@ -121,6 +132,7 @@ NS.Locales = {
         -- Tabs & Modes
         TAB_ROTATION       = "Rotation",
         TAB_TALENTS        = "Talents",
+        TAB_GEAR           = "Gear",
         TAB_MILESTONES     = "Milestones",
         TAB_ACHIEVEMENTS   = "AI Ach",
         MODE_LEVELING      = "Leveling",
@@ -137,6 +149,16 @@ NS.Locales = {
         AI_ALERTS_OFF      = "AI Alerts: FRA",
         KEYBINDS_ON        = "Keybinds: TIL",
         KEYBINDS_OFF       = "Keybinds: FRA",
+        COMBAT_HUD_ON      = "Kun i Kamp: TIL",
+        COMBAT_HUD_OFF     = "Kun i Kamp: FRA",
+        BUFF_REMIND_ON     = "Buff-Tjek: TIL",
+        BUFF_REMIND_OFF    = "Buff-Tjek: FRA",
+        MISSING_BUFF       = "Mangler Buff:",
+        MISSING_PET        = "Intet aktivt Pet!",
+        UNSPENT_TALENTS    = "%d Ubrugt(e) Talent Point(s)! (Tryk N)",
+        GEAR_CAMP_REC_HDR  = "Anbefalede WoW: Forever Campfire Professions:",
+        GEAR_DUNGEONS_HDR  = "Dungeon Chase Gear (Efter Level):",
+        GEAR_CAMP_REF_HDR  = "WoW: Forever Campfire Buff Oversigt:",
         HUD_LABEL          = "HUD:",
 
         -- Rotation Tab
