@@ -1032,8 +1032,102 @@ local function RenderGearTab(parent, classToken, variant, width)
         y = y - (ch + 10)
     end
 
-    -- 2. Dungeon Chase Gear (By Level Range)
-    if vGear and vGear.dungeons and #vGear.dungeons > 0 then
+    -- 2. Toggle between Solo / Open-World Quest Gear vs Dungeon Chase Gear!
+    local gearMode = (NS.DB and NS.DB.gearMode) or "solo"
+    local btnSolo = TrackWidget(CreatePillButton(parent, NS.L("GEAR_MODE_SOLO"), 148, 24, function()
+        NS.DB.gearMode = "solo"
+        NS.RefreshUI()
+    end))
+    btnSolo:SetPoint("TOPLEFT", 8, y)
+    SetPillActive(btnSolo, gearMode == "solo", COL.ember[1], COL.ember[2], COL.ember[3])
+
+    local btnDung = TrackWidget(CreatePillButton(parent, NS.L("GEAR_MODE_DUNGEON"), 116, 24, function()
+        NS.DB.gearMode = "dungeons"
+        NS.RefreshUI()
+    end))
+    btnDung:SetPoint("LEFT", btnSolo, "RIGHT", 6, 0)
+    SetPillActive(btnDung, gearMode == "dungeons", COL.gold[1], COL.gold[2], COL.gold[3])
+    y = y - 32
+
+    if gearMode == "solo" then
+        local playerFaction = (UnitFactionGroup and UnitFactionGroup("player")) or "Both"
+
+        local sHdr = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+        sHdr:SetPoint("TOPLEFT", 10, y)
+        sHdr:SetText("|cffffc857" .. NS.L("GEAR_SOLO_HDR") .. "|r |cffaaaaaa(" .. playerFaction .. ")|r")
+        y = y - 18
+
+        local tipFS = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+        tipFS:SetPoint("TOPLEFT", 10, y)
+        tipFS:SetWidth(width - 24)
+        tipFS:SetJustifyH("LEFT")
+        tipFS:SetTextColor(0.95, 0.72, 0.35)
+        tipFS:SetText(NS.L("GEAR_SOLO_TIP"))
+        y = y - (tipFS:GetStringHeight() + 10)
+
+        -- Merge class-specific + universal open-world items, filtered by faction, sorted by level
+        local merged = {}
+        local function CollectOW(list, isClassItem)
+            if not list then return end
+            for _, it in ipairs(list) do
+                if it.faction == "Both" or it.faction == playerFaction then
+                    table.insert(merged, {
+                        min = it.min, max = it.max, range = it.range,
+                        zone = it.zone, quest = it.quest, item = it.item,
+                        isClass = isClassItem,
+                    })
+                end
+            end
+        end
+        if NS.OpenWorldGear then
+            CollectOW(NS.OpenWorldGear[classToken], true)
+            CollectOW(NS.OpenWorldGear.ALL, false)
+        end
+        table.sort(merged, function(a, b) return (a.min or 0) < (b.min or 0) end)
+
+        for _, it in ipairs(merged) do
+            local isNow = (playerLevel >= it.min and playerLevel <= it.max)
+            local isPassed = (playerLevel > it.max)
+
+            local row = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+            row:SetPoint("TOPLEFT", 8, y)
+            row:SetWidth(width - 18)
+            row:SetBackdrop(FLAT_BG)
+
+            local tag = ""
+            if isNow then
+                row:SetBackdropColor(0.20, 0.14, 0.04, 0.96)
+                row:SetBackdropBorderColor(1.0, 0.80, 0.15, 1)
+                tag = "|cffffd100" .. NS.L("TAG_NOW") .. "|r "
+            elseif isPassed then
+                row:SetBackdropColor(0.06, 0.08, 0.065, 0.72)
+                row:SetBackdropBorderColor(0.18, 0.30, 0.20, 0.75)
+                tag = "|cff66bb6a" .. NS.L("TAG_OK") .. "|r "
+            else
+                row:SetBackdropColor(COL.cardBg[1], COL.cardBg[2], COL.cardBg[3], 0.94)
+                row:SetBackdropBorderColor(COL.border[1], COL.border[2], COL.border[3], 0.95)
+            end
+
+            local clsTag = it.isClass and "|cff66e0ff[CLASS]|r " or ""
+            local titleFS = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            titleFS:SetPoint("TOPLEFT", 10, -8)
+            titleFS:SetWidth(width - 38)
+            titleFS:SetJustifyH("LEFT")
+            titleFS:SetText(string.format("%s%s|cff90caf9[Lvl %s]|r  |cffffffff%s|r", tag, clsTag, it.range, it.item))
+
+            local detFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            detFS:SetPoint("TOPLEFT", titleFS, "BOTTOMLEFT", 0, -4)
+            detFS:SetWidth(width - 38)
+            detFS:SetJustifyH("LEFT")
+            detFS:SetTextColor(isPassed and 0.58 or 0.82, isPassed and 0.62 or 0.78, isPassed and 0.58 or 0.72)
+            detFS:SetText(it.zone .. " — " .. it.quest)
+
+            local rh = 20 + titleFS:GetStringHeight() + detFS:GetStringHeight()
+            row:SetHeight(math.max(42, rh))
+            y = y - (row:GetHeight() + 5)
+        end
+        y = y - 8
+    elseif vGear and vGear.dungeons and #vGear.dungeons > 0 then
         local dHdr = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
         dHdr:SetPoint("TOPLEFT", 10, y)
         dHdr:SetText("|cffffc857" .. NS.L("GEAR_DUNGEONS_HDR") .. "|r")
