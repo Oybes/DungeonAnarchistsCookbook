@@ -731,9 +731,12 @@ local function RenderAchievementsTab(parent, width)
     testAchBtn:SetPoint("BOTTOMRIGHT", -10, 6)
 
     local aMode = (NS.DB and NS.DB.announceMode) or "off"
+    if aMode == "say" then
+        aMode = "off"
+        if NS.DB then NS.DB.announceMode = "off" end
+    end
     local aLabel = (aMode == "party" and NS.L("ANNOUNCE_PARTY"))
         or (aMode == "guild" and NS.L("ANNOUNCE_GUILD"))
-        or (aMode == "say" and NS.L("ANNOUNCE_SAY"))
         or NS.L("ANNOUNCE_OFF")
     local annBtn = CreatePillButton(topCard, aLabel, 136, 20, function()
         if NS.CycleAnnounceMode then NS.CycleAnnounceMode() end
