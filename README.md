@@ -31,6 +31,36 @@
 
 ---
 
+## Installation
+
+### Option 1: CurseForge App (Recommended)
+1. Open the **CurseForge App** and select **World of Warcraft (WoW: Forever)**.
+2. Search for **Dungeon Anarchist's Cookbook** and click **Install**.
+
+### Option 2: Manual Installation (Windows, macOS & Linux)
+Download the latest release `.zip` (or clone this repository) and extract the `DungeonAnarchistsCookbook` folder into your WoW: Forever `AddOns` directory:
+
+- **Windows:**
+  ```text
+  C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\DungeonAnarchistsCookbook
+  ```
+- **macOS:**
+  ```text
+  /Applications/World of Warcraft/_forever_/Interface/AddOns/DungeonAnarchistsCookbook
+  ```
+- **Linux (Lutris / Wine):**
+  ```text
+  ~/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/DungeonAnarchistsCookbook
+  ```
+- **Linux / Steam Deck (Steam Proton):**
+  ```text
+  ~/.local/share/Steam/steamapps/compatdata/<APPID>/pfx/drive_c/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/DungeonAnarchistsCookbook
+  ```
+
+> **Note:** Make sure the folder is named **`DungeonAnarchistsCookbook`** (not `DungeonAnarchistsCookbook-main`) and that `DungeonAnarchistsCookbook.toc` is directly inside it. Restart WoW (or type `/reload` in-game) and enable the addon in the AddOns list.
+
+---
+
 ## Slash Commands
 - `/dac` or `/cookbook` — Open/close the Cookbook
 - `/dac hud` — Toggle the Rotation Flow HUD
