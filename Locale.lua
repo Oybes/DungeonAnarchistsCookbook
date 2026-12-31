@@ -39,6 +39,12 @@ NS.Locales = {
         EXPORT_HINT        = "Press Ctrl+C -> Open Talents (N) -> Click Import -> Paste with Ctrl+V.",
         TALENT_NOTES_HDR   = "Key Talents, Strengths & Weaknesses:",
         STAT_PRIO_HDR      = "Stat Priority:",
+        TALENT_ORDER_HDR   = "Level-by-Level Talent Order (Lvl 10 -> 60):",
+        TALENT_NEXT_HDR    = "PUT POINT HERE (Lvl %d):",
+        TALENT_PRE10       = "Talents unlock at Level 10 — first pick:",
+        TALENT_DOCK_TITLE  = "Cookbook Talent Advisor",
+        TALENT_DOCK_NEXT   = "NEXT TALENT (Lvl %d):",
+        TALENT_DOCK_UP     = "Upcoming Talents:",
 
         -- Milestones Tab
         FILTER_UPCOMING    = "Filter: Current & Upcoming",
@@ -138,6 +144,12 @@ NS.Locales = {
         EXPORT_HINT        = "Tryk Ctrl+C -> Aabn Talents (N) -> Klik Import -> Indsaet med Ctrl+V.",
         TALENT_NOTES_HDR   = "Vigtige Talents, Styrker & Svagheder:",
         STAT_PRIO_HDR      = "Stat Prioritet:",
+        TALENT_ORDER_HDR   = "Level-for-Level Talent Raekkefoelge (Lvl 10 -> 60):",
+        TALENT_NEXT_HDR    = "SAET POINT HER (Lvl %d):",
+        TALENT_PRE10       = "Talents laases op paa Level 10 — foerste valg:",
+        TALENT_DOCK_TITLE  = "Cookbook Talent-Guide",
+        TALENT_DOCK_NEXT   = "NAESTE TALENT (Lvl %d):",
+        TALENT_DOCK_UP     = "Kommende Talents:",
 
         -- Milestones Tab
         FILTER_UPCOMING    = "Filter: Aktuelle & Kommende",
