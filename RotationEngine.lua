@@ -221,8 +221,11 @@ local PLAYER_BUFF_SPELLS = {
     ["seal of light"] = 30, ["seal of blood"] = 30, ["seal of vengeance"] = 30,
     ["righteous fury"] = 1800, ["inner fire"] = 600, ["frost armor"] = 1800,
     ["ice armor"] = 1800, ["mage armor"] = 1800, ["molten armor"] = 1800,
-    ["demon armor"] = 1800, ["fel armor"] = 1800, ["aspect of the hawk"] = 3600,
-    ["aspect of the monkey"] = 3600, ["aspect of the viper"] = 3600,
+    ["demon armor"] = 1800, ["demon skin"] = 1800, ["fel armor"] = 1800,
+    ["arcane intellect"] = 1800, ["arcane brilliance"] = 3600,
+    ["power word: fortitude"] = 1800, ["prayer of fortitude"] = 3600,
+    ["mark of the wild"] = 1800, ["gift of the wild"] = 3600,
+    ["aspect of the hawk"] = 3600, ["aspect of the monkey"] = 3600, ["aspect of the viper"] = 3600,
 }
 
 -- Client-side cast state (100% immune to WoW 1.60.1 secret aura/GUID values!)
@@ -692,6 +695,9 @@ function NS.GetMissingClassReminders()
     local reminders = {}
     if NS.DB and NS.DB.showBuffReminder == false then return reminders end
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return reminders end
+    -- In WoW: Forever 1.60.1, player buff names become secret values in combat —
+    -- only check long-term self-buffs/pet out of combat so we never falsely nag mid-fight!
+    if UnitAffectingCombat and UnitAffectingCombat("player") then return reminders end
 
     local classToken, _, playerLevel = NS.GetPlayerInfo()
     local cfg = CLASS_BUFF_GROUPS[classToken]
