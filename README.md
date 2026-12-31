@@ -12,13 +12,21 @@
 
 - **Automatic Class & Level Detection**
   - Detects your class and level automatically, switching between **Leveling** (< 60) and **Endgame** (60) guides with all **54 builds** across all 9 classes.
-- **Dynamic Rotation Flow HUD**
-  - Live icon queue (`[PRESS NOW] » [Next 2] [Next 3] [Next 4]`) that automatically skips unlearned spells, active DoTs/debuffs on your target, active self-buffs/pets, and spells on cooldown.
+- **Get Your Unique Crawler Number! (System AI Crawler Registry)**
+  - Every character using the Cookbook receives a persistent, unique **Crawler #** (e.g. `Crawler #3`, `Crawler #4`, ...) synced automatically across your account, **Guild, Party & Raid** via WoW's built-in addon messaging!
+  - **Companion Pets Included:** Pet classes (**Warlock** & **Hunter**) automatically display their active companion right alongside their Crawler name (Carl & Princess Donut style!).
+  - Click your golden **`Crawler #`** badge in the Cookbook header (or type `/dac crawlers`) to view all discovered Crawlers, their companions, and sync with your group.
+- **Dynamic Rotation Flow HUD & Clickable Self-Buffs**
+  - Live icon queue (`[PRESS NOW] » [Next 2] [Next 3] [Next 4]`) that automatically skips unlearned spells, level-gated spells, active DoTs/debuffs on your target, active self-buffs/pets, and spells on cooldown.
+  - **One-Click Self-Buff & Pet Reminder Bar:** Out of combat, click the reminder bar directly on the Flow HUD to cast your missing self-buff or summon your pet (all 9 classes supported!).
+  - **Combat-Only Auto-Hide & ST/AoE Toggle:** Hide the HUD outside combat/targeting, and switch between Single Target (`ST`) and `AoE` with one click.
   - **Auto-detected Keybinds** from your Action Bars (including ElvUI) + right-click any icon to set a custom keybind.
   - **Resizable HUD** (`Ctrl + MouseWheel` directly on the HUD, `- / +` buttons, or `/dac scale 1.2`) and 1-click toggle between **Flow** and **Full List** view.
-  - **Missing Spell Alerts:** Automatically notifies you when you've reached the level for a rotation spell you haven't trained yet.
-- **Talents & One-Click Export**
-  - Ready-to-copy **Talent Loadout Export Strings** for every leveling and endgame variant, plus key talent highlights and stat priorities.
+  - **Missing Spell & Unspent Talent Alerts:** Automatically notifies you when you've unlocked a rotation spell you haven't trained yet or have unspent talent points.
+- **Talents, Level-by-Level Path & In-Game Talent Advisor**
+  - Ready-to-copy **Talent Loadout Export Strings** for every leveling and endgame variant, exact Level 10–60 talent order, plus a **docked Advisor panel** right next to WoW's Talent Window!
+- **Solo / Open-World & Dungeon Chase Gear + Campfire Buffs**
+  - Browse **Solo / Open-World Quest Chase Gear** (auto-filtered by your faction & class) or **Dungeon Chase Gear** plus WoW: Forever **Campfire Profession** recommendations.
 - **Class Milestones & Level-Up Alerts**
   - Tracks essential class quests, forms, totems, pets, trainer visits, and recommended spec switches — with automatic chat reminders and a dismissible pop-up banner on level-up.
 - **74 Optional "System AI" Achievements (Full Opt-Out)**
@@ -63,12 +71,18 @@ Download the latest release `.zip` (or clone this repository) and extract the `D
 
 ## Slash Commands
 - `/dac` or `/cookbook` — Open/close the Cookbook
+- `/dac crawlers` — Open the System AI Crawler Registry (see your Crawler # & companions)
+- `/dac sync` — Sync Crawler numbers with your Guild, Party, or Raid
 - `/dac hud` — Toggle the Rotation Flow HUD
 - `/dac flow` — Switch between Dynamic Flow and Full List view
+- `/dac aoe` — Toggle between Single Target and AoE rotation
+- `/dac combat` — Toggle Combat-Only HUD auto-hide
+- `/dac buffs` — Toggle clickable Self-Buff / Pet reminders
 - `/dac kb` — Toggle keybind overlays on Flow icons
 - `/dac scale 1.2` — Set HUD scale (`0.6` – `1.8`)
 - `/dac alerts` — Show upcoming class milestones in chat
 - `/dac ach on` / `/dac ach off` — Enable/disable System AI Achievements
+- `/dac announce` — Cycle achievement chat announcements (`off` / `party` / `guild`)
 - `/dac lang en` / `/dac lang da` — Switch UI language
 - `/dac reset` — Reset window positions
 
