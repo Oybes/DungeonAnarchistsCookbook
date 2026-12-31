@@ -836,8 +836,6 @@ function NS.AnnounceAchievementToChat(ach)
         if IsInGuild and IsInGuild() then
             channel = "GUILD"
         end
-    elseif mode == "say" then
-        channel = "SAY"
     end
 
     if not channel then return end
@@ -857,7 +855,7 @@ end
 
 function NS.CycleAnnounceMode()
     if not NS.DB then return end
-    local order = { "off", "party", "guild", "say" }
+    local order = { "off", "party", "guild" }
     local cur = NS.DB.announceMode or "off"
     local nextMode = "off"
     for i, m in ipairs(order) do
@@ -946,7 +944,12 @@ local function CheckInstanceAchievements()
     end
 end
 
+local lastKillTime = 0
 local function HandleKill()
+    local now = GetTime()
+    if (now - lastKillTime) < 0.25 then return end
+    lastKillTime = now
+
     NS.IncrementAchievement("kill_1", 1)
     NS.IncrementAchievement("kill_50", 1)
     NS.IncrementAchievement("kill_250", 1)
@@ -1013,9 +1016,15 @@ end
 achFrame:SetScript("OnEvent", function(self, event, ...)
     if not NS.IsAchievementsEnabled() then return end
 
-    if event == "CHAT_MSG_COMBAT_HOSTILE_DEATH" or event == "CHAT_MSG_COMBAT_XP_GAIN" then
+    if event == "CHAT_MSG_COMBAT_HOSTILE_DEATH" then
         local msg = select(1, ...)
-        if type(msg) == "string" and (msg:find("dies") or msg:find("slain") or msg:find("experience")) then
+        if type(msg) == "string" and (msg:find("dies") or msg:find("slain")) then
+            HandleKill()
+        end
+    elseif event == "CHAT_MSG_COMBAT_XP_GAIN" then
+        local msg = select(1, ...)
+        -- Only count mob-kill XP ("X dies, you gain Y experience."), NEVER quest turn-in XP!
+        if type(msg) == "string" and msg:find("dies") then
             HandleKill()
         end
     elseif event == "PLAYER_DEAD" then
