@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.3.1"
+NS.Version = "1.4.0"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
@@ -135,6 +135,9 @@ function NS.InitDB()
     end
     if db.showBuffReminder == nil then
         db.showBuffReminder = true
+    end
+    if db.gearMode == nil then
+        db.gearMode = "solo" -- "solo" (Open-World Quests) or "dungeons"
     end
     if type(db.customKeybinds) ~= "table" then
         db.customKeybinds = {}
