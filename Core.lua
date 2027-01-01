@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.6.1"
+NS.Version = "1.6.2"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
@@ -187,6 +187,64 @@ function NS.GetActiveTalentPath()
     return mPaths[variant.name] or mPaths["Default"]
 end
 
+function NS.DedupeMilestones(rawList)
+    if not rawList then return {} end
+    local out = {}
+    local trainerByLevel = {}
+    local seenOther = {}
+
+    local function AddSpellsToTrainer(entry, titleStr)
+        if not titleStr or titleStr == "" then return end
+        local cleaned = titleStr:gsub("%.+$", ""):gsub("%s+and%s+", ", ")
+        for part in cleaned:gmatch("[^,]+") do
+            local spell = part:match("^%s*(.-)%s*$")
+            if spell and spell ~= "" then
+                local low = spell:lower()
+                if not entry._seenSpells[low] then
+                    entry._seenSpells[low] = true
+                    table.insert(entry._spells, spell)
+                end
+            end
+        end
+    end
+
+    for _, m in ipairs(rawList) do
+        local catLow = (m.category or ""):lower()
+        if catLow:find("trainer") then
+            local lvl = m.level or 0
+            local existing = trainerByLevel[lvl]
+            if not existing then
+                existing = {
+                    level = m.level,
+                    label = m.label,
+                    category = m.category,
+                    title = "",
+                    detail = m.detail or "",
+                    _spells = {},
+                    _seenSpells = {},
+                }
+                trainerByLevel[lvl] = existing
+                table.insert(out, existing)
+            end
+            AddSpellsToTrainer(existing, m.title)
+        else
+            local key = string.format("%d|%s|%s", m.level or 0, catLow, (m.title or ""):lower())
+            if not seenOther[key] then
+                seenOther[key] = true
+                table.insert(out, m)
+            end
+        end
+    end
+
+    for _, e in pairs(trainerByLevel) do
+        e.title = table.concat(e._spells, ", ")
+        e._spells = nil
+        e._seenSpells = nil
+    end
+
+    return out
+end
+
 function NS.GetMilestonesForLevel(classToken, targetLevel)
     local cData = NS.Data[classToken]
     if not cData or not cData.milestones then return {} end
@@ -196,7 +254,7 @@ function NS.GetMilestonesForLevel(classToken, targetLevel)
             table.insert(hits, m)
         end
     end
-    return hits
+    return NS.DedupeMilestones(hits)
 end
 
 function NS.GetUpcomingMilestones(classToken, currentLevel, lookahead)
@@ -209,7 +267,7 @@ function NS.GetUpcomingMilestones(classToken, currentLevel, lookahead)
             table.insert(hits, m)
         end
     end
-    return hits
+    return NS.DedupeMilestones(hits)
 end
 
 function NS.CheckLevelAlerts(level, isLevelUp)
@@ -217,7 +275,7 @@ function NS.CheckLevelAlerts(level, isLevelUp)
     local hits = NS.GetMilestonesForLevel(classToken, level)
     if #hits > 0 then
         local _, _, _, colorHex = NS.GetClassColor(classToken)
-        NS.Print(string.format("|cffffd100NEW ACHIEVEMENT!|r |c%s%s Level %d|r — Tjek din Cookbook:", colorHex, localizedClass, level))
+        NS.Print(string.format("|cffffd100NEW ACHIEVEMENT!|r |c%s%s Level %d|r — %s", colorHex, localizedClass, level, NS.L("CHECK_COOKBOOK_CHAT")))
         for _, m in ipairs(hits) do
             local line = string.format("  |cffff8c00[%s]|r %s", m.category or "Unlock", m.title or "")
             if m.detail and m.detail ~= "" then
