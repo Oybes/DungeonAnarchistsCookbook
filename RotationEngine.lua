@@ -787,6 +787,65 @@ function NS.GetUnspentTalentPoints()
     return 0
 end
 
+-- Read actual learned talent ranks by lowercase talent name (C_Traits + Classic fallback)
+function NS.GetLearnedTalentRanks()
+    local ranks = {}
+    if C_Traits and C_ClassTalents and C_ClassTalents.GetActiveConfigID then
+        pcall(function()
+            local cid = C_ClassTalents.GetActiveConfigID()
+            if not cid then return end
+            local cfgInfo = C_Traits.GetConfigInfo(cid)
+            if not cfgInfo or not cfgInfo.treeIDs then return end
+            for _, treeID in ipairs(cfgInfo.treeIDs) do
+                local nodes = C_Traits.GetTreeNodes(treeID)
+                if nodes then
+                    for _, nodeID in ipairs(nodes) do
+                        local nInfo = C_Traits.GetNodeInfo(cid, nodeID)
+                        if nInfo and nInfo.entryIDs then
+                            local curRank = nInfo.currentRank or nInfo.activeRank or 0
+                            local maxRank = nInfo.maxRanks or 1
+                            for _, entryID in ipairs(nInfo.entryIDs) do
+                                local eInfo = C_Traits.GetEntryInfo(cid, entryID)
+                                if eInfo and eInfo.definitionID then
+                                    local dInfo = C_Traits.GetDefinitionInfo(eInfo.definitionID)
+                                    local tName = dInfo and dInfo.overrideName
+                                    if (not tName or tName == "") and dInfo and dInfo.spellID then
+                                        if C_Spell and C_Spell.GetSpellName then
+                                            tName = C_Spell.GetSpellName(dInfo.spellID)
+                                        elseif GetSpellInfo then
+                                            tName = GetSpellInfo(dInfo.spellID)
+                                        end
+                                    end
+                                    if tName and tName ~= "" and not IsSecret(tName) then
+                                        local low = tName:lower()
+                                        local prev = ranks[low]
+                                        if not prev or curRank > prev.cur then
+                                            ranks[low] = { cur = curRank, max = maxRank }
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+    end
+    if next(ranks) == nil and GetNumTalentTabs and GetNumTalents and GetTalentInfo then
+        pcall(function()
+            for tab = 1, GetNumTalentTabs() do
+                for idx = 1, GetNumTalents(tab) do
+                    local name, _, _, _, curRank, maxRank = GetTalentInfo(tab, idx)
+                    if name and name ~= "" and type(curRank) == "number" then
+                        ranks[name:lower()] = { cur = curRank, max = maxRank or 1 }
+                    end
+                end
+            end
+        end)
+    end
+    return ranks
+end
+
 function NS.GetShortSectionLabel(title, idx, total)
     local low = (title or ""):lower()
     if low:find("multi") or low:find("aoe") or low:find("cleave") then
