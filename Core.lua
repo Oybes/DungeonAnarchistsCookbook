@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.5.3"
+NS.Version = "1.6.0"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
@@ -380,6 +380,32 @@ SlashCmdList["DUNGEONANARCHISTSCOOKBOOK"] = function(msg)
     elseif msg == "sync" then
         if NS.RequestCrawlerSync then NS.RequestCrawlerSync() end
         NS.Print(NS.L("CRAWLER_SYNC_MSG"))
+    elseif msg == "prep" then
+        if NS.ShowFloorBossPrep then NS.ShowFloorBossPrep(true) end
+    elseif msg == "junk" then
+        if NS.DB then
+            NS.DB.autoSellJunk = (NS.DB.autoSellJunk == false) and true or false
+            NS.Print(NS.DB.autoSellJunk and NS.L("JUNK_ON") or NS.L("JUNK_OFF"))
+            if NS.RefreshUI then NS.RefreshUI() end
+        end
+    elseif msg == "repair" then
+        if NS.DB then
+            NS.DB.autoRepair = (NS.DB.autoRepair == false) and true or false
+            NS.Print(NS.DB.autoRepair and NS.L("REPAIR_ON") or NS.L("REPAIR_OFF"))
+            if NS.RefreshUI then NS.RefreshUI() end
+        end
+    elseif msg == "appraisal" then
+        if NS.DB then
+            NS.DB.enableLootAppraisal = (NS.DB.enableLootAppraisal == false) and true or false
+            NS.Print(NS.DB.enableLootAppraisal and NS.L("APPRAISAL_ON") or NS.L("APPRAISAL_OFF"))
+            if NS.RefreshUI then NS.RefreshUI() end
+        end
+    elseif msg == "sound" then
+        if NS.DB then
+            NS.DB.achSound = (NS.DB.achSound == false) and true or false
+            NS.Print(NS.DB.achSound and NS.L("SOUND_ON") or NS.L("SOUND_OFF"))
+            if NS.RefreshUI then NS.RefreshUI() end
+        end
     elseif msg == "resetach" then
         if NS.ResetAchievements then NS.ResetAchievements() end
     elseif msg == "reset" then
