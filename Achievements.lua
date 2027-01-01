@@ -896,14 +896,73 @@ function NS.UnlockAchievement(id)
     NS.DB.achProgress[id] = ach.goal
     NS.DB.achUnlocked[id] = date("%Y-%m-%d %H:%M")
 
+    -- Optional DCC Fanfare Sound
+    if NS.DB.achSound ~= false and PlaySound then
+        local soundId = (SOUNDKIT and (SOUNDKIT.UI_EPICLOOT_TOAST or SOUNDKIT.IG_QUEST_LIST_COMPLETE)) or 8959
+        pcall(PlaySound, soundId, "Master")
+    end
+
     NS.Print(string.format("|cffffd100NEW ACHIEVEMENT!|r |cffff8c00[%s]|r — %s |cffaaaaaa(Reward: %s)|r", ach.name, ach.aiText, ach.reward))
     NS.AnnounceAchievementToChat(ach)
+    if NS.BroadcastCrawlerHello then
+        NS.BroadcastCrawlerHello(false)
+    end
     if NS.ShowAchievementPopup then
         NS.ShowAchievementPopup(ach)
     end
-    if NS.RefreshUI and NS.DB.activeTab == "achievements" then
+    if NS.RefreshUI and (NS.DB.activeTab == "achievements" or NS.DB.activeTab == "crawlers") then
         NS.RefreshUI()
     end
+end
+
+local LOOT_BOX_TIERS = {
+    { tier = "BRONZE BOX",    color = "|cffcd7f32", weight = 40 },
+    { tier = "SILVER BOX",    color = "|cffc0c0c0", weight = 30 },
+    { tier = "GOLD BOX",      color = "|cffffd700", weight = 18 },
+    { tier = "PLATINUM BOX",  color = "|cff80e5ff", weight = 9  },
+    { tier = "CELESTIAL BOX", color = "|cffff66ff", weight = 3  },
+}
+
+local LOOT_BOX_ITEMS = {
+    "A slightly damp pair of Heart-Patterned Boxer Shorts",
+    "Princess Donut's Unsolicited Fashion Critique (Signed)",
+    "1x Suspiciously Warm Goblin Dynamite Stick",
+    "Mordecai's Guide to Not Dying on Floor 3 (Missing Pages 1-40)",
+    "A Glowing Coupon for 10% Off at the Desperado Club",
+    "Mongo's Favorite Chew Toy (Still Slightly Radioactive)",
+    "A Tiny Crown That Only Fits a Persian Cat",
+    "System AI's Personal Foot-Care Voucher (Do Not Ask)",
+    "One (1) Unexplained Exploding Ham Sandwich",
+    "A Jar of Condensed Raid Leader Tears",
+    "Anarchist's Invisible Ink (Mostly Just Water)",
+    "1x 'I Survived the Crawl' Bumper Sticker",
+}
+
+function NS.OpenDCCLootBox(ach)
+    if NS.DB then
+        NS.DB.boxesOpened = (NS.DB.boxesOpened or 0) + 1
+    end
+    if NS.DB and NS.DB.achSound ~= false and PlaySound then
+        local snd = (SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) or 856
+        pcall(PlaySound, snd, "Master")
+    end
+
+    local roll = math.random(1, 100)
+    local acc = 0
+    local chosen = LOOT_BOX_TIERS[1]
+    for _, t in ipairs(LOOT_BOX_TIERS) do
+        acc = acc + t.weight
+        if roll <= acc then
+            chosen = t
+            break
+        end
+    end
+
+    local item = LOOT_BOX_ITEMS[math.random(1, #LOOT_BOX_ITEMS)]
+    local rewardStr = (ach and ach.reward and ach.reward ~= "") and (ach.reward .. " + " .. item) or item
+    NS.Print(string.format("|cffffd100LOOT BOX OPENED!|r %s[%s]|r — |cffffffff%s|r |cffaaaaaa(Total Boxes: %d)|r",
+        chosen.color, chosen.tier, rewardStr, (NS.DB and NS.DB.boxesOpened) or 1))
+    return chosen.tier, chosen.color, rewardStr
 end
 
 function NS.IncrementAchievement(id, amount)
