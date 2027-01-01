@@ -755,7 +755,7 @@ NS.Data = {
             { level = 10, label = "Lvl 10", category = "Quests", title = "Arcane Orb", detail = "Quest: Alliance: Speak with Bink Speak with Jennea | Horde: Speak with Anastasia Speak with Un'thuwa | Kilde: Gnome: Kharanos. | Human: Goldshire. | Undead: Brill. | Troll/Orc: Valley of Spirits in Orgrimmar." },
             { level = 10, label = "Lvl 10", category = "When to visit your class trainer", title = "Frost Nova", detail = "" },
             { level = 10, label = "Lvl 10", category = "When to visit your class trainer", title = "Frost Nova and Conjure Water", detail = "" },
-            { level = 14, label = "Lvl 14", category = "When to visit your class trainer", title = "Frostbolt, Fire Blast andArcane Explosion", detail = "" },
+            { level = 14, label = "Lvl 14", category = "When to visit your class trainer", title = "Frostbolt, Fire Blast and Arcane Explosion", detail = "" },
             { level = 14, label = "Lvl 14", category = "When to visit your class trainer", title = "Fireball, Fire Blast, Arcane Explosion and Arcane Intellect", detail = "" },
             { level = 14, label = "Lvl 14", category = "When to visit your class trainer", title = "Arcane Explosion, Frostbolt and Arcane Intellect", detail = "" },
             { level = 16, label = "Lvl 16", category = "When to visit your class trainer", title = "Flamestrike", detail = "" },
