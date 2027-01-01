@@ -161,11 +161,12 @@ local SPELL_MIN_LEVEL = {
     ["evocation"] = 20, ["cone of cold"] = 26, ["scorch"] = 22,
     ["ice armor"] = 30, ["pyroblast"] = 20, ["blast wave"] = 30,
     -- Paladin
-    ["seal of righteousness"] = 1, ["holy light"] = 1, ["judgement"] = 4,
-    ["blessing of might"] = 4, ["divine protection"] = 6, ["hammer of justice"] = 8,
+    ["seal of righteousness"] = 1, ["holy light"] = 1, ["holy strike"] = 1,
+    ["judgement"] = 4, ["blessing of might"] = 4, ["seal of the crusader"] = 6,
+    ["divine protection"] = 6, ["hammer of justice"] = 8, ["seal of fury"] = 10,
     ["redemption"] = 12, ["consecration"] = 20, ["flash of light"] = 20,
-    ["exorcism"] = 20, ["seal of command"] = 20, ["hammer of wrath"] = 44,
-    ["holy shock"] = 40, ["avenger's shield"] = 40,
+    ["exorcism"] = 20, ["seal of command"] = 20, ["holy shield"] = 40,
+    ["hammer of wrath"] = 44, ["holy shock"] = 40, ["avenger's shield"] = 40,
     -- Priest
     ["smite"] = 1, ["lesser heal"] = 1, ["power word: fortitude"] = 1,
     ["shadow word: pain"] = 4, ["power word: shield"] = 6, ["renew"] = 8,
@@ -217,8 +218,9 @@ local PLAYER_BUFF_SPELLS = {
     ["moonkin form"] = 3600, ["cat form"] = 3600, ["bear form"] = 3600, ["dire bear form"] = 3600,
     ["shadowform"] = 3600, ["battle shout"] = 120, ["lightning shield"] = 600,
     ["water shield"] = 600, ["slice and dice"] = 15, ["thorns"] = 600,
-    ["seal of righteousness"] = 30, ["seal of command"] = 30, ["seal of wisdom"] = 30,
-    ["seal of light"] = 30, ["seal of blood"] = 30, ["seal of vengeance"] = 30,
+    ["seal of righteousness"] = 30, ["seal of command"] = 30, ["seal of the crusader"] = 30,
+    ["seal of fury"] = 30, ["seal of wisdom"] = 30, ["seal of light"] = 30,
+    ["seal of blood"] = 30, ["seal of vengeance"] = 30, ["holy shield"] = 10,
     ["righteous fury"] = 1800, ["inner fire"] = 600, ["frost armor"] = 1800,
     ["ice armor"] = 1800, ["mage armor"] = 1800, ["molten armor"] = 1800,
     ["demon armor"] = 1800, ["demon skin"] = 1800, ["fel armor"] = 1800,
@@ -584,6 +586,22 @@ function NS.EvaluateRotationFlow(variant, secIdx)
                     if not skip and low:find("^summon ") and UnitExists("pet") and not UnitIsDead("pet") then
                         skip = true
                     end
+                    -- Paladin: Judgement requires an active Seal! Defer Judgement if no Seal is up.
+                    if not skip and low == "judgement" then
+                        local hasSeal = false
+                        local nowT = GetTime()
+                        for sName, _ in pairs(PLAYER_BUFF_SPELLS) do
+                            if sName:find("^seal of ") then
+                                if (playerBuffExpires[sName] and playerBuffExpires[sName] > nowT) or PlayerHasBuff(sName) then
+                                    hasSeal = true
+                                    break
+                                end
+                            end
+                        end
+                        if not hasSeal then
+                            skip = true
+                        end
+                    end
                     -- Skip active player self-buff/form
                     if not skip and PLAYER_BUFF_SPELLS[low] and PlayerHasBuff(name) then
                         skip = true
@@ -688,6 +706,7 @@ local CLASS_BUFF_GROUPS = {
     PALADIN = {
         buffs = { "Blessing of Might", "Blessing of Wisdom", "Blessing of Kings", "Greater Blessing of Might", "Greater Blessing of Wisdom", "Greater Blessing of Kings" },
         buffsSelf = true,
+        buffs2 = { "Retribution Aura", "Devotion Aura", "Concentration Aura", "Sanctity Aura", "Shadow Resistance Aura", "Frost Resistance Aura", "Fire Resistance Aura" },
     },
     ROGUE = {
         needPoison = true,
@@ -1033,7 +1052,23 @@ spellFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
                 targetDebuffExpires[low] = now + TARGET_DEBUFF_SPELLS[low]
             end
             if PLAYER_BUFF_SPELLS[low] then
+                -- Casting any Paladin Seal replaces any previously active Seal
+                if low:find("^seal of ") then
+                    for sName, _ in pairs(playerBuffExpires) do
+                        if sName:find("^seal of ") then
+                            playerBuffExpires[sName] = nil
+                        end
+                    end
+                end
                 playerBuffExpires[low] = now + PLAYER_BUFF_SPELLS[low]
+            end
+            -- Casting Judgement consumes the active Paladin Seal!
+            if low == "judgement" then
+                for sName, _ in pairs(playerBuffExpires) do
+                    if sName:find("^seal of ") then
+                        playerBuffExpires[sName] = nil
+                    end
+                end
             end
             if NS.RefreshHUD then NS.RefreshHUD() end
         end
