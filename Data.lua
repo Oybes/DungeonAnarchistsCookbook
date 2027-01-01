@@ -1189,6 +1189,7 @@ NS.Data = {
                             loop = {
                                 { spell = "Seal of Command", id = 20920, hint = "", desc = "" },
                                 { spell = "Holy Strike", id = 10333, hint = "Use on Cooldown", desc = "" },
+                                { spell = "Judgement", id = 20271, hint = "Use on Cooldown", desc = "" },
                                 { spell = "Attack", id = 88163, hint = "", desc = "" },
                                 { spell = "Attack", id = 88163, hint = "", desc = "" },
                                 { spell = "Attack", id = 88163, hint = "", desc = "" },
