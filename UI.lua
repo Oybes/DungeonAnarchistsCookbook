@@ -865,6 +865,16 @@ local function RenderAchievementsTab(parent, width)
     end)
     resetAchBtn:SetPoint("RIGHT", annBtn, "LEFT", -5, 0)
 
+    local sndOn = (NS.DB == nil) or (NS.DB.achSound ~= false)
+    local sndBtn = CreatePillButton(topCard, sndOn and NS.L("SOUND_ON") or NS.L("SOUND_OFF"), 78, 20, function()
+        if NS.DB then
+            NS.DB.achSound = not (NS.DB.achSound ~= false)
+            NS.RefreshUI()
+        end
+    end)
+    sndBtn:SetPoint("RIGHT", resetAchBtn, "LEFT", -5, 0)
+    SetPillActive(sndBtn, sndOn, 0.18, 0.78, 0.42)
+
     y = y - 64
 
     -- Category Filter Pills
@@ -1205,11 +1215,13 @@ end
 
 local function RenderCrawlersTab(parent, width)
     local y = -8
-    local crawlers = NS.GetAllCrawlersSorted and NS.GetAllCrawlersSorted() or {}
+    local sortMode = (NS.DB and NS.DB.crawlerSort) or "num"
+    local crawlers = NS.GetAllCrawlersSorted and NS.GetAllCrawlersSorted(sortMode) or {}
     local _, myKey = nil, nil
     if NS.GetMyCrawlerEntry then
         _, myKey = NS.GetMyCrawlerEntry()
     end
+    local totalAchCount = (NS.Achievements and #NS.Achievements) or 74
 
     local function CreateCard(p, w, h, x, yPos)
         local f = TrackWidget(CreateFrame("Frame", nil, p, "BackdropTemplate"))
@@ -1232,21 +1244,61 @@ local function RenderCrawlersTab(parent, width)
 
     local hSub = hdr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     hSub:SetPoint("TOPLEFT", 10, -25)
-    hSub:SetWidth(width - 156)
+    hSub:SetWidth(width - 246)
     hSub:SetJustifyH("LEFT")
     hSub:SetText("|cffc9bfae" .. NS.L("CRAWLER_REG_SUB") .. "|r")
 
-    local syncBtn = CreatePillButton(hdr, NS.L("CRAWLER_SYNC_BTN"), 122, 24, function()
+    local syncBtn = CreatePillButton(hdr, NS.L("CRAWLER_SYNC_BTN"), 116, 22, function()
         if NS.RequestCrawlerSync then NS.RequestCrawlerSync() end
         NS.Print(NS.L("CRAWLER_SYNC_MSG"))
         NS.RefreshUI()
     end)
-    syncBtn:SetPoint("RIGHT", -10, 0)
+    syncBtn:SetPoint("TOPRIGHT", -10, -10)
     SetPillActive(syncBtn, true, COL.gold[1], COL.gold[2], COL.gold[3])
-    y = y - 74
+
+    local sortBtn = CreatePillButton(hdr, sortMode == "ach" and NS.L("SORT_LEADERBOARD") or NS.L("SORT_NUM"), 116, 22, function()
+        if NS.DB then
+            NS.DB.crawlerSort = (NS.DB.crawlerSort == "ach") and "num" or "ach"
+            NS.RefreshUI()
+        end
+    end)
+    sortBtn:SetPoint("TOP", syncBtn, "BOTTOM", 0, -4)
+    SetPillActive(sortBtn, sortMode == "ach", 0.18, 0.78, 0.42)
+    y = y - 72
+
+    -- Quick System AI QoL Bar (Loot Appraisal, Mordecai's Scrap & Repair, Floor Boss Prep)
+    local qolCard = CreateCard(parent, width - 12, 34, 6, y)
+    qolCard:SetBackdropColor(0.09, 0.08, 0.07, 0.95)
+    local appOn = (NS.DB == nil) or (NS.DB.enableLootAppraisal ~= false)
+    local appBtn = CreatePillButton(qolCard, appOn and NS.L("APPRAISAL_ON") or NS.L("APPRAISAL_OFF"), 126, 22, function()
+        if NS.DB then NS.DB.enableLootAppraisal = not (NS.DB.enableLootAppraisal ~= false); NS.RefreshUI() end
+    end)
+    appBtn:SetPoint("LEFT", 8, 0)
+    SetPillActive(appBtn, appOn, 0.18, 0.78, 0.42)
+
+    local junkOn = (NS.DB == nil) or (NS.DB.autoSellJunk ~= false)
+    local junkBtn = CreatePillButton(qolCard, junkOn and NS.L("JUNK_ON") or NS.L("JUNK_OFF"), 126, 22, function()
+        if NS.DB then NS.DB.autoSellJunk = not (NS.DB.autoSellJunk ~= false); NS.RefreshUI() end
+    end)
+    junkBtn:SetPoint("LEFT", appBtn, "RIGHT", 6, 0)
+    SetPillActive(junkBtn, junkOn, 0.18, 0.78, 0.42)
+
+    local repOn = (NS.DB == nil) or (NS.DB.autoRepair ~= false)
+    local repBtn = CreatePillButton(qolCard, repOn and NS.L("REPAIR_ON") or NS.L("REPAIR_OFF"), 116, 22, function()
+        if NS.DB then NS.DB.autoRepair = not (NS.DB.autoRepair ~= false); NS.RefreshUI() end
+    end)
+    repBtn:SetPoint("LEFT", junkBtn, "RIGHT", 6, 0)
+    SetPillActive(repBtn, repOn, 0.18, 0.78, 0.42)
+
+    local prepBtn = CreatePillButton(qolCard, "Floor Prep", 82, 22, function()
+        if NS.ShowFloorBossPrep then NS.ShowFloorBossPrep(true) end
+    end)
+    prepBtn:SetPoint("RIGHT", -8, 0)
+    SetPillActive(prepBtn, true, COL.ember[1], COL.ember[2], COL.ember[3])
+    y = y - 40
 
     -- Crawler List Cards
-    for _, item in ipairs(crawlers) do
+    for rankIdx, item in ipairs(crawlers) do
         local e = item.entry
         local isMe = (myKey and item.key == myKey)
         local isFounder = (e.founder == true)
@@ -1309,10 +1361,15 @@ local function RenderCrawlersTab(parent, width)
             petFS:SetText("|cff66e0ff" .. string.format(NS.L("CRAWLER_COMPANION"), e.pet) .. "|r")
         end
 
-        -- Version on right
+        -- Achievement Score + Version on right
+        local achScore = tonumber(e.ach) or 0
+        local achFS = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        achFS:SetPoint("TOPRIGHT", -10, -8)
+        achFS:SetText(string.format("|cffffd100Ach: %d/%d|r", achScore, totalAchCount))
+
         local verFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        verFS:SetPoint("RIGHT", -10, 0)
-        verFS:SetText("|cff888076v" .. (e.version or NS.Version or "1.5.0") .. "|r")
+        verFS:SetPoint("TOPRIGHT", achFS, "BOTTOMRIGHT", 0, -2)
+        verFS:SetText("|cff888076v" .. (e.version or NS.Version or "1.6.0") .. "|r")
 
         y = y - (cardH + 6)
     end
@@ -1643,22 +1700,30 @@ local function RefreshHUD()
             for _, br in ipairs(buffReminders) do table.insert(labels, br.label) end
             if hudBuffBtn then
                 if first.spell then
-                    if hudBuffBtn.castSpellName ~= first.spell or hudBuffBtn.castSelfTarget ~= (first.selfTarget == true) then
+                    if hudBuffBtn.castActionType ~= "spell" or hudBuffBtn.castSpellName ~= first.spell or hudBuffBtn.castSelfTarget ~= (first.selfTarget == true) then
                         hudBuffBtn:SetAttribute("type1", "spell")
                         hudBuffBtn:SetAttribute("spell1", first.spell)
+                        hudBuffBtn:SetAttribute("item1", nil)
                         hudBuffBtn:SetAttribute("unit", first.selfTarget and "player" or nil)
+                        hudBuffBtn.castActionType = "spell"
                         hudBuffBtn.castSpellName = first.spell
                         hudBuffBtn.castSelfTarget = (first.selfTarget == true)
                     end
+                    hudBuffBtn:SetBackdropColor(0.20, 0.13, 0.04, 0.96)
+                    hudBuffBtn:SetBackdropBorderColor(0.95, 0.64, 0.16, 1)
                     hudBuffFS:SetText("|cffffb74d! " .. NS.L("MISSING_BUFF") .. "|r |cff2ee58a" .. table.concat(labels, ", ") .. "|r")
                 else
                     if hudBuffBtn.castSpellName ~= nil then
                         hudBuffBtn:SetAttribute("type1", nil)
                         hudBuffBtn:SetAttribute("spell1", nil)
+                        hudBuffBtn:SetAttribute("item1", nil)
                         hudBuffBtn:SetAttribute("unit", nil)
+                        hudBuffBtn.castActionType = nil
                         hudBuffBtn.castSpellName = nil
                         hudBuffBtn.castSelfTarget = false
                     end
+                    hudBuffBtn:SetBackdropColor(0.20, 0.13, 0.04, 0.96)
+                    hudBuffBtn:SetBackdropBorderColor(0.95, 0.64, 0.16, 1)
                     hudBuffFS:SetText("|cffffb74d! " .. NS.L("MISSING_BUFF") .. "|r |cffffffff" .. table.concat(labels, ", ") .. "|r")
                 end
                 hudBuffBtn:SetAlpha(1)
@@ -1666,8 +1731,35 @@ local function RefreshHUD()
             end
             baseH = baseH + 26
         else
-            hudMissingBar:Hide()
-            if hudBuffBtn and not inLockdown then hudBuffBtn:Hide() end
+            local rec = (not inLockdown and NS.GetOutOfCombatRecovery) and NS.GetOutOfCombatRecovery() or nil
+            if rec and hudBuffBtn then
+                hudMissingBar:Hide()
+                if hudBuffBtn.castActionType ~= rec.actionType or hudBuffBtn.castSpellName ~= rec.target then
+                    if rec.actionType == "item" then
+                        hudBuffBtn:SetAttribute("type1", "item")
+                        hudBuffBtn:SetAttribute("item1", rec.target)
+                        hudBuffBtn:SetAttribute("spell1", nil)
+                        hudBuffBtn:SetAttribute("unit", nil)
+                    else
+                        hudBuffBtn:SetAttribute("type1", "spell")
+                        hudBuffBtn:SetAttribute("spell1", rec.target)
+                        hudBuffBtn:SetAttribute("item1", nil)
+                        hudBuffBtn:SetAttribute("unit", nil)
+                    end
+                    hudBuffBtn.castActionType = rec.actionType
+                    hudBuffBtn.castSpellName = rec.target
+                    hudBuffBtn.castSelfTarget = false
+                end
+                hudBuffBtn:SetBackdropColor(0.05, 0.16, 0.22, 0.96)
+                hudBuffBtn:SetBackdropBorderColor(0.25, 0.78, 0.95, 1)
+                hudBuffFS:SetText("|cff66e0ff+ " .. rec.label .. "|r")
+                hudBuffBtn:SetAlpha(1)
+                hudBuffBtn:Show()
+                baseH = baseH + 26
+            else
+                hudMissingBar:Hide()
+                if hudBuffBtn and not inLockdown then hudBuffBtn:Hide() end
+            end
         end
         hudFrame:SetHeight(baseH)
         if hudBuffBtn and hudBuffBtn:IsShown() and not inLockdown then
@@ -1924,15 +2016,14 @@ local function CreateHUD()
     hudBuffFS:SetJustifyH("LEFT")
 
     hudBuffBtn:SetScript("OnEnter", function(self)
-        self:SetBackdropColor(0.28, 0.19, 0.06, 1)
         if self.castSpellName then
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:AddLine(string.format(NS.L("CLICK_TO_CAST"), self.castSpellName), 0.2, 0.95, 0.5)
+            local fmt = (self.castActionType == "item") and NS.L("CLICK_TO_USE") or NS.L("CLICK_TO_CAST")
+            GameTooltip:AddLine(string.format(fmt, self.castSpellName), 0.2, 0.95, 0.5)
             GameTooltip:Show()
         end
     end)
     hudBuffBtn:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(0.20, 0.13, 0.04, 0.96)
         GameTooltip:Hide()
     end)
     hudBuffBtn:Hide()
@@ -2045,11 +2136,27 @@ local function CreateAlertBanner()
     SetPillActive(openBtn, true, COL.ember[1], COL.ember[2], COL.ember[3])
     alertFrame.openBtn = openBtn
 
+    local claimBtn = CreatePillButton(alertFrame, NS.L("CLAIM_BOX"), 102, 24, function()
+        if not alertFrame.boxClaimed and NS.OpenDCCLootBox then
+            alertFrame.boxClaimed = true
+            local tier, color, rewardStr = NS.OpenDCCLootBox(alertFrame.currentAch)
+            alertText:SetText(string.format("%s[%s OPENED!]|r\n|cffffffff%s|r", color, tier, rewardStr))
+            if alertFrame.claimBtn then alertFrame.claimBtn:Hide() end
+        end
+    end)
+    claimBtn:SetPoint("RIGHT", openBtn, "LEFT", -8, 0)
+    SetPillActive(claimBtn, true, COL.gold[1], COL.gold[2], COL.gold[3])
+    claimBtn:Hide()
+    alertFrame.claimBtn = claimBtn
+
     alertFrame:Hide()
 end
 
 function NS.ShowAlertBanner(level, hits)
     if not alertFrame then CreateAlertBanner() end
+    alertFrame.currentAch = nil
+    alertFrame.boxClaimed = false
+    if alertFrame.claimBtn then alertFrame.claimBtn:Hide() end
     if alertFrame.okBtn then alertFrame.okBtn.label:SetText(NS.L("UNDERSTOOD")) end
     if alertFrame.openBtn then alertFrame.openBtn.label:SetText(NS.L("OPEN_COOKBOOK")) end
     local _, localizedClass = NS.GetPlayerInfo()
@@ -2079,6 +2186,12 @@ end
 function NS.ShowAchievementPopup(ach)
     if not ach then return end
     if not alertFrame then CreateAlertBanner() end
+    alertFrame.currentAch = ach
+    alertFrame.boxClaimed = false
+    if alertFrame.claimBtn then
+        alertFrame.claimBtn.label:SetText(NS.L("CLAIM_BOX"))
+        alertFrame.claimBtn:Show()
+    end
     if alertFrame.okBtn then alertFrame.okBtn.label:SetText(NS.L("UNDERSTOOD")) end
     if alertFrame.openBtn then alertFrame.openBtn.label:SetText(NS.L("OPEN_COOKBOOK")) end
     if alertFrame.iconTex then
@@ -2571,6 +2684,119 @@ end
 -- IN-GAME TALENT WINDOW DOCKED ADVISOR (Hooks Blizzard Talent Frame!)
 -- ============================================================
 local talentDock, talentDockRows = nil, {}
+local talentHighlightGlow = nil
+
+local function HideTalentButtonGlow()
+    if talentHighlightGlow then
+        talentHighlightGlow:Hide()
+    end
+end
+
+local function HighlightRecommendedTalentButton(targetName, shouldShow)
+    if not shouldShow or not targetName or targetName == "" then
+        HideTalentButtonGlow()
+        return
+    end
+    local targetLow = targetName:lower()
+    local matchedBtn = nil
+
+    -- 1. Try modern Blizzard Traits Talent UI (ClassTalentFrame / PlayerSpellsFrame / PlayerTalentFrame)
+    local containers = {}
+    if PlayerSpellsFrame and PlayerSpellsFrame.TalentsFrame and PlayerSpellsFrame.TalentsFrame:IsShown() then
+        table.insert(containers, PlayerSpellsFrame.TalentsFrame)
+    end
+    if ClassTalentFrame and ClassTalentFrame.TalentsTab and ClassTalentFrame.TalentsTab:IsShown() then
+        table.insert(containers, ClassTalentFrame.TalentsTab)
+    end
+    if PlayerTalentFrame and PlayerTalentFrame:IsShown() then
+        table.insert(containers, PlayerTalentFrame)
+    end
+
+    for _, cont in ipairs(containers) do
+        if cont.EnumerateAllTalentButtons then
+            pcall(function()
+                for btn in cont:EnumerateAllTalentButtons() do
+                    if btn and btn:IsShown() then
+                        local bName = nil
+                        if btn.GetName then
+                            -- check nodeInfo / entryID / spellID
+                            local nInfo = btn.nodeInfo or (btn.GetNodeInfo and btn:GetNodeInfo())
+                            local spellId = btn.GetSpellID and btn:GetSpellID()
+                            if not spellId and nInfo and nInfo.activeEntry and C_Traits and C_Traits.GetEntryInfo then
+                                local cid = C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_ClassTalents.GetActiveConfigID()
+                                if cid then
+                                    local eInfo = C_Traits.GetEntryInfo(cid, nInfo.activeEntry.entryID)
+                                    if eInfo and eInfo.definitionID then
+                                        local dInfo = C_Traits.GetDefinitionInfo(eInfo.definitionID)
+                                        bName = dInfo and dInfo.overrideName
+                                        spellId = dInfo and dInfo.spellID
+                                    end
+                                end
+                            end
+                            if (not bName or bName == "") and spellId then
+                                if C_Spell and C_Spell.GetSpellName then
+                                    bName = C_Spell.GetSpellName(spellId)
+                                elseif GetSpellInfo then
+                                    bName = GetSpellInfo(spellId)
+                                end
+                            end
+                            if bName and bName:lower() == targetLow then
+                                matchedBtn = btn
+                                break
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+        if matchedBtn then break end
+    end
+
+    -- 2. Classic PlayerTalentFrameTalent1..40 fallback
+    if not matchedBtn and PlayerTalentFrame and PlayerTalentFrame:IsShown() and GetTalentInfo then
+        pcall(function()
+            local tab = PanelTemplates_GetSelectedTab and PanelTemplates_GetSelectedTab(PlayerTalentFrame) or 1
+            for i = 1, 40 do
+                local btn = _G["PlayerTalentFrameTalent" .. i]
+                if btn and btn:IsShown() then
+                    local tName = GetTalentInfo(tab, i)
+                    if tName and tName:lower() == targetLow then
+                        matchedBtn = btn
+                        break
+                    end
+                end
+            end
+        end)
+    end
+
+    if not matchedBtn then
+        HideTalentButtonGlow()
+        return
+    end
+
+    if not talentHighlightGlow then
+        talentHighlightGlow = CreateFrame("Frame", "DungeonAnarchistsCookbookTalentGlow", UIParent, "BackdropTemplate")
+        talentHighlightGlow:SetFrameStrata("TOOLTIP")
+        talentHighlightGlow:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Buttons\\WHITE8x8",
+            edgeSize = 2,
+        })
+        talentHighlightGlow:SetBackdropColor(0.15, 0.95, 0.45, 0.14)
+        talentHighlightGlow:SetBackdropBorderColor(0.20, 1.0, 0.48, 1)
+
+        local tag = talentHighlightGlow:CreateFontString(nil, "OVERLAY")
+        tag:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+        tag:SetPoint("BOTTOM", talentHighlightGlow, "TOP", 0, 2)
+        tag:SetText("|cff2ee58aNEXT|r")
+    end
+
+    talentHighlightGlow:SetParent(matchedBtn)
+    talentHighlightGlow:ClearAllPoints()
+    talentHighlightGlow:SetPoint("TOPLEFT", matchedBtn, "TOPLEFT", -3, 3)
+    talentHighlightGlow:SetPoint("BOTTOMRIGHT", matchedBtn, "BOTTOMRIGHT", 3, -3)
+    talentHighlightGlow:Show()
+end
 
 local function RefreshTalentDock()
     if not talentDock or not talentDock:IsShown() then return end
@@ -2700,6 +2926,11 @@ local function RefreshTalentDock()
     end
 
     talentDock:SetHeight(math.abs(y) + 10)
+    if upcomingSteps[1] then
+        HighlightRecommendedTalentButton(upcomingSteps[1].name, unspentPts > 0)
+    else
+        HideTalentButtonGlow()
+    end
 end
 
 local function AttachToTalentFrame(blizzFrame)
@@ -2735,6 +2966,7 @@ local function AttachToTalentFrame(blizzFrame)
     end)
     blizzFrame:HookScript("OnHide", function()
         talentDock:Hide()
+        HideTalentButtonGlow()
     end)
 
     if blizzFrame:IsShown() then
