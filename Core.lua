@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.7.0"
+NS.Version = "1.8.0"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
@@ -468,6 +468,33 @@ SlashCmdList["DUNGEONANARCHISTSCOOKBOOK"] = function(msg)
         if NS.DB then
             NS.DB.autoQuest = not (NS.DB.autoQuest == true)
             NS.Print(NS.DB.autoQuest and NS.L("AUTOQUEST_MSG_ON") or NS.L("AUTOQUEST_MSG_OFF"))
+            if NS.RefreshUI then NS.RefreshUI() end
+        end
+    elseif msg == "dossier" then
+        if NS.ShareDossierToChat then NS.ShareDossierToChat() end
+    elseif msg == "notes" or msg == "guide" then
+        if NS.DB then
+            NS.DB.activeTab = "crawlers"
+            NS.DB.showFieldNotes = true
+        end
+        if NS.ShowMainFrame then NS.ShowMainFrame() elseif NS.ToggleMainFrame then NS.ToggleMainFrame() end
+        if NS.RefreshUI then NS.RefreshUI() end
+    elseif msg == "warnings" then
+        if NS.DB then
+            NS.DB.survivalWarnings = (NS.DB.survivalWarnings == false) and true or false
+            NS.Print(NS.DB.survivalWarnings and NS.L("WARNINGS_ON") or NS.L("WARNINGS_OFF"))
+            if NS.RefreshUI then NS.RefreshUI() end
+        end
+    elseif msg == "donut" then
+        if NS.DB then
+            NS.DB.donutFlavor = (NS.DB.donutFlavor == false) and true or false
+            NS.Print(NS.DB.donutFlavor and NS.L("DONUT_ON") or NS.L("DONUT_OFF"))
+            if NS.RefreshUI then NS.RefreshUI() end
+        end
+    elseif msg == "screenshot" or msg == "autoshot" then
+        if NS.DB then
+            NS.DB.autoScreenshot = not (NS.DB.autoScreenshot == true)
+            NS.Print(NS.DB.autoScreenshot and NS.L("AUTOSHOT_ON") or NS.L("AUTOSHOT_OFF"))
             if NS.RefreshUI then NS.RefreshUI() end
         end
     elseif msg == "resetach" then
