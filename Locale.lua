@@ -139,6 +139,8 @@ NS.Locales = {
         CRAWLER_YOU        = "(You)",
         CRAWLER_TOTAL      = "Registered Crawlers: |cffffd100%d|r",
         CRAWLER_CLICK_TIP  = "Click to open the System AI Crawler Registry",
+        TALENT_DOCK_PUT    = "PUT POINT HERE (%d left):",
+        TALENT_DOCK_SPENT  = "ALL SPENT — NEXT (Lvl %d):",
     },
 
     da = {
@@ -276,6 +278,8 @@ NS.Locales = {
         CRAWLER_YOU        = "(Dig)",
         CRAWLER_TOTAL      = "Registrerede Crawlers: |cffffd100%d|r",
         CRAWLER_CLICK_TIP  = "Klik for at aabne System AI Crawler Registry",
+        TALENT_DOCK_PUT    = "SAET POINT HER (%d tilbage):",
+        TALENT_DOCK_SPENT  = "ALLE BRUGT — NAESTE (Lvl %d):",
     },
 }
 
