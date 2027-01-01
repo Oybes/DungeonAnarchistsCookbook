@@ -794,3 +794,21 @@ function NS.GetMordecaiTrainerTip(profName, skillVal)
     end
     return nil
 end
+
+-- ============================================================
+-- MORDECAI'S WEAPON MASTERS (Weapon Skill Trainers, Alliance & Horde)
+-- ============================================================
+NS.WeaponMasters = {
+    Alliance = {
+        { npc = "Woo Ping",          city = "Stormwind (Trade District, 57, 57)",    weapons = "Crossbows, Daggers, Polearms, Staves, 1H Swords, 2H Swords" },
+        { npc = "Buliwyf Stonehand", city = "Ironforge (Military Ward, 61, 89)",     weapons = "Fist Weapons, Guns, 1H Axes, 2H Axes, 1H Maces, 2H Maces" },
+        { npc = "Bixi Wobblebonk",   city = "Ironforge (Military Ward, 61, 89)",     weapons = "Crossbows, Daggers, Thrown" },
+        { npc = "Ilyenia Moonfire",  city = "Darnassus (Warrior's Terrace, 57, 46)", weapons = "Bows, Daggers, Fist Weapons, Staves, Thrown" },
+    },
+    Horde = {
+        { npc = "Hanashi",           city = "Orgrimmar (Valley of Honor, 81, 19)",   weapons = "Bows, 1H Axes, 2H Axes, Staves, Thrown" },
+        { npc = "Sayoc",             city = "Orgrimmar (Valley of Honor, 81, 19)",   weapons = "Bows, Daggers, Fist Weapons, 1H Axes, 2H Axes, Thrown" },
+        { npc = "Ansekhwa",          city = "Thunder Bluff (Hunter Rise, 41, 62)",   weapons = "Guns, 1H Maces, 2H Maces, Staves" },
+        { npc = "Archibald",         city = "Undercity (War Quarter, 57, 32)",       weapons = "Crossbows, Daggers, Polearms, 1H Swords, 2H Swords" },
+    },
+}
