@@ -12,12 +12,15 @@ end
 local function EnsureDossier()
     if not NS.DB then return nil end
     if type(NS.DB.dossier) ~= "table" then
+        local priorKills = (NS.DB.achProgress and tonumber(NS.DB.achProgress.kill_1000)) or 0
+        local priorQuests = (NS.DB.achProgress and tonumber(NS.DB.achProgress.quest_150)) or 0
+        local priorDeaths = (NS.DB.achProgress and tonumber(NS.DB.achProgress.death_25)) or 0
         NS.DB.dossier = {
-            kills = 0,
-            deaths = 0,
+            kills = priorKills,
+            deaths = priorDeaths,
             streak = 0,
             bestStreak = 0,
-            quests = 0,
+            quests = priorQuests,
             junkCopper = 0,
             raresLooted = 0,
             epicsLooted = 0,
@@ -198,12 +201,30 @@ end
 local dossierFrame = CreateFrame("Frame")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "PLAYER_DEAD")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "CHAT_MSG_COMBAT_HOSTILE_DEATH")
+pcall(dossierFrame.RegisterEvent, dossierFrame, "CHAT_MSG_COMBAT_XP_GAIN")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "QUEST_TURNED_IN")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "CHAT_MSG_LOOT")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "PLAYER_LEVEL_UP")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "PLAYER_REGEN_ENABLED")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "BAG_UPDATE_DELAYED")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "PLAYER_UPDATE_RESTING")
+
+local function RecordDossierKill()
+    local now = GetTime and GetTime() or 0
+    if (now - lastDossierKillTime) < 0.25 then return end
+    lastDossierKillTime = now
+    local d = EnsureDossier()
+    if d then
+        d.kills = (d.kills or 0) + 1
+        d.streak = (d.streak or 0) + 1
+        if d.streak > (d.bestStreak or 0) then
+            d.bestStreak = d.streak
+        end
+        if NS.RefreshUI and NS.DB and NS.DB.activeTab == "crawlers" then
+            NS.RefreshUI()
+        end
+    end
+end
 
 dossierFrame:SetScript("OnEvent", function(self, event, ...)
     if event == "PLAYER_DEAD" then
@@ -222,23 +243,20 @@ dossierFrame:SetScript("OnEvent", function(self, event, ...)
     elseif event == "CHAT_MSG_COMBAT_HOSTILE_DEATH" then
         local msg = select(1, ...)
         if type(msg) == "string" and (msg:find("dies") or msg:find("slain")) then
-            local now = GetTime and GetTime() or 0
-            if (now - lastDossierKillTime) >= 0.25 then
-                lastDossierKillTime = now
-                local d = EnsureDossier()
-                if d then
-                    d.kills = (d.kills or 0) + 1
-                    d.streak = (d.streak or 0) + 1
-                    if d.streak > (d.bestStreak or 0) then
-                        d.bestStreak = d.streak
-                    end
-                end
-            end
+            RecordDossierKill()
+        end
+    elseif event == "CHAT_MSG_COMBAT_XP_GAIN" then
+        local msg = select(1, ...)
+        if type(msg) == "string" and msg:find("dies") then
+            RecordDossierKill()
         end
     elseif event == "QUEST_TURNED_IN" then
         local d = EnsureDossier()
         if d then
             d.quests = (d.quests or 0) + 1
+            if NS.RefreshUI and NS.DB and NS.DB.activeTab == "crawlers" then
+                NS.RefreshUI()
+            end
         end
     elseif event == "CHAT_MSG_LOOT" then
         local msg = select(1, ...)
