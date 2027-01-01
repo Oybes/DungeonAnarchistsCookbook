@@ -24,7 +24,11 @@ local function EnsureDossier()
             junkCopper = 0,
             raresLooted = 0,
             epicsLooted = 0,
+            pkSkulls = 0,
         }
+    end
+    if NS.DB.dossier.pkSkulls == nil then
+        NS.DB.dossier.pkSkulls = 0
     end
     return NS.DB.dossier
 end
@@ -61,9 +65,10 @@ function NS.ShareDossierToChat()
     if NS.GetAchievementCounts then uAch, tAch = NS.GetAchievementCounts() end
     local boxes = (NS.DB and NS.DB.boxesOpened) or 0
 
+    local pkPart = (d.pkSkulls and d.pkSkulls > 0) and string.format(" | PK Skulls: %d", d.pkSkulls) or ""
     local msg = string.format(
-        "[Cookbook Dossier] %s | Kills: %d | Deaths: %d | Streak: %d (Best: %d) | Quests: %d | Ach: %d/%d | Boxes: %d | Junk: %s",
-        who, d.kills or 0, d.deaths or 0, d.streak or 0, d.bestStreak or 0,
+        "[Cookbook Dossier] %s | Kills: %d | Deaths: %d | Streak: %d (Best: %d)%s | Quests: %d | Ach: %d/%d | Boxes: %d | Junk: %s",
+        who, d.kills or 0, d.deaths or 0, d.streak or 0, d.bestStreak or 0, pkPart,
         d.quests or 0, uAch, tAch, boxes, FormatGoldPlain(d.junkCopper or 0)
     )
 
@@ -199,15 +204,55 @@ end
 -- EVENT DRIVER
 -- ============================================================
 local dossierFrame = CreateFrame("Frame")
+pcall(dossierFrame.RegisterEvent, dossierFrame, "PLAYER_LOGIN")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "PLAYER_DEAD")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "CHAT_MSG_COMBAT_HOSTILE_DEATH")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "CHAT_MSG_COMBAT_XP_GAIN")
+pcall(dossierFrame.RegisterEvent, dossierFrame, "CHAT_MSG_COMBAT_HONOR_GAIN")
+pcall(dossierFrame.RegisterEvent, dossierFrame, "PLAYER_PVP_KILLS_CHANGED")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "QUEST_TURNED_IN")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "CHAT_MSG_LOOT")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "PLAYER_LEVEL_UP")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "PLAYER_REGEN_ENABLED")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "BAG_UPDATE_DELAYED")
 pcall(dossierFrame.RegisterEvent, dossierFrame, "PLAYER_UPDATE_RESTING")
+
+local lastPKSkullTime = 0
+local lastLifetimeHK = nil
+
+local function GetLifetimeHK()
+    if GetPVPLifetimeStats then
+        local ok, hk = pcall(GetPVPLifetimeStats)
+        if ok and type(hk) == "number" then return hk end
+    end
+    return nil
+end
+
+local function AwardPKSkull(count)
+    count = math.max(1, tonumber(count) or 1)
+    local now = GetTime and GetTime() or 0
+    if (now - lastPKSkullTime) < 1.0 then return end
+    lastPKSkullTime = now
+
+    local d = EnsureDossier()
+    if not d then return end
+    d.pkSkulls = (d.pkSkulls or 0) + count
+
+    local cEntry = NS.GetMyCrawlerEntry and NS.GetMyCrawlerEntry()
+    local who = cEntry and string.format("Crawler #%d (%s)", cEntry.num or 3, cEntry.name or "?") or (UnitName("player") or "Crawler")
+    NS.Print(string.format(NS.L("PK_SKULL_EARNED"), who, d.pkSkulls))
+
+    if NS.IncrementAchievement then
+        NS.IncrementAchievement("player_killer_1", count)
+        NS.IncrementAchievement("player_killer_10", count)
+    end
+    if NS.BroadcastCrawlerHello then
+        NS.BroadcastCrawlerHello(true)
+    end
+    if NS.RefreshUI and NS.DB and NS.DB.activeTab == "crawlers" then
+        NS.RefreshUI()
+    end
+end
 
 local function RecordDossierKill()
     local now = GetTime and GetTime() or 0
@@ -227,7 +272,9 @@ local function RecordDossierKill()
 end
 
 dossierFrame:SetScript("OnEvent", function(self, event, ...)
-    if event == "PLAYER_DEAD" then
+    if event == "PLAYER_LOGIN" then
+        lastLifetimeHK = GetLifetimeHK()
+    elseif event == "PLAYER_DEAD" then
         local d = EnsureDossier()
         if d then
             local lostStreak = d.streak or 0
@@ -249,6 +296,21 @@ dossierFrame:SetScript("OnEvent", function(self, event, ...)
         local msg = select(1, ...)
         if type(msg) == "string" and msg:find("dies") then
             RecordDossierKill()
+        end
+    elseif event == "CHAT_MSG_COMBAT_HONOR_GAIN" then
+        local msg = select(1, ...)
+        if type(msg) == "string" and (msg:lower():find("honorable kill") or msg:find("dies")) then
+            lastLifetimeHK = GetLifetimeHK() or lastLifetimeHK
+            AwardPKSkull(1)
+        end
+    elseif event == "PLAYER_PVP_KILLS_CHANGED" then
+        local hk = GetLifetimeHK()
+        if hk and lastLifetimeHK and hk > lastLifetimeHK then
+            local delta = hk - lastLifetimeHK
+            lastLifetimeHK = hk
+            AwardPKSkull(delta)
+        elseif hk then
+            lastLifetimeHK = hk
         end
     elseif event == "QUEST_TURNED_IN" then
         local d = EnsureDossier()
