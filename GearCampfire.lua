@@ -625,3 +625,172 @@ NS.OpenWorldGear = {
         { min = 30, max = 42, range = "30-42", faction = "Both",     zone = "Barrens / Arathi", quest = "Cyclonian (Warrior Level 30 Class Quest!)",        item = "Whirlwind Axe / Sword / Mace (THE Iconic Solo Carry Weapon!)" },
     },
 }
+
+-- ============================================================
+-- MORDECAI'S PROFESSION TRAINER GUIDE (All 12 Professions, Alliance & Horde)
+-- Covers Expert (150-225) & Artisan (225-300) Trainers, Books & Quests!
+-- ============================================================
+NS.ProfessionTrainers = {
+    {
+        name = "Alchemy",
+        key = "alchemy",
+        expert = {
+            Alliance = "Ainethil — Darnassus (Craftsmen's Terrace, 55, 24) [Lvl 20+, Skill 125+]",
+            Horde    = "Doctor Herbert Halsey — Undercity (Apothecarium, 47, 73) [Lvl 20+, Skill 125+]",
+        },
+        artisan = {
+            Alliance = "Kylanna Windwhisper — Feathermoon Stronghold, Feralas (32, 43) [Lvl 35+, Skill 200+]",
+            Horde    = "Rogvar — Stonard, Swamp of Sorrows (48, 55) [Lvl 35+, Skill 200+]",
+        },
+    },
+    {
+        name = "Blacksmithing",
+        key = "blacksmithing",
+        expert = {
+            Alliance = "Bengus Deepforge — Ironforge (The Great Forge, 52, 41) [Lvl 20+, Skill 125+]",
+            Horde    = "Saru Steelfury — Orgrimmar (Valley of Honor, 82, 23) [Lvl 20+, Skill 125+]",
+        },
+        artisan = {
+            Alliance = "Brikk Keencraft — Booty Bay, Stranglethorn Vale (29, 75) [Lvl 35+, Skill 200+]",
+            Horde    = "Brikk Keencraft — Booty Bay, Stranglethorn Vale (29, 75) [Lvl 35+, Skill 200+]",
+        },
+    },
+    {
+        name = "Enchanting",
+        key = "enchanting",
+        expert = {
+            Alliance = "Kitta Firewind — Tower of Azora, Elwynn Forest (64, 70) [Lvl 20+, Skill 125+]",
+            Horde    = "Hgarth — Sun Rock Retreat, Stonetalon Mountains (49, 57) [Lvl 20+, Skill 125+]",
+        },
+        artisan = {
+            Alliance = "Annora — Inside Uldaman Dungeon, Badlands (near the scorpids!) [Lvl 35+, Skill 200+]",
+            Horde    = "Annora — Inside Uldaman Dungeon, Badlands (near the scorpids!) [Lvl 35+, Skill 200+]",
+        },
+    },
+    {
+        name = "Engineering",
+        key = "engineering",
+        expert = {
+            Alliance = "Springspindle Fizzlegear — Ironforge (Tinker Town, 68, 44) [Lvl 20+, Skill 125+]",
+            Horde    = "Roxxik — Orgrimmar (Valley of Honor, 76, 25) [Lvl 20+, Skill 125+]",
+        },
+        artisan = {
+            Alliance = "Buzzek Bracketswing — Gadgetzan, Tanaris (52, 27) [Lvl 35+, Skill 200+]",
+            Horde    = "Buzzek Bracketswing — Gadgetzan, Tanaris (52, 27) [Lvl 35+, Skill 200+]",
+        },
+    },
+    {
+        name = "Herbalism",
+        key = "herbalism",
+        expert = {
+            Alliance = "Any Capital Trainer — Stormwind (Tannysa, 45, 78) / Ironforge / Darnassus [Skill 125+]",
+            Horde    = "Any Capital Trainer — Orgrimmar (Jandi, 55, 39) / Undercity / Thunder Bluff [Skill 125+]",
+        },
+        artisan = {
+            Alliance = "Any Capital Trainer — Stormwind (Tannysa, 45, 78) / Ironforge / Darnassus [Skill 200+]",
+            Horde    = "Any Capital Trainer — Orgrimmar (Jandi, 55, 39) / Undercity / Thunder Bluff [Skill 200+]",
+        },
+    },
+    {
+        name = "Leatherworking",
+        key = "leatherworking",
+        expert = {
+            Alliance = "Telonis — Darnassus (Craftsmen's Terrace, 64, 21) [Lvl 20+, Skill 125+]",
+            Horde    = "Una — Thunder Bluff (Middle Rise, 41, 42) [Lvl 20+, Skill 125+]",
+        },
+        artisan = {
+            Alliance = "Drakk Stonehand — Aerie Peak, The Hinterlands (13, 43) [Lvl 35+, Skill 200+]",
+            Horde    = "Hahrana Ironhide — Camp Mojache, Feralas (74, 43) [Lvl 35+, Skill 200+]",
+        },
+    },
+    {
+        name = "Mining",
+        key = "mining",
+        expert = {
+            Alliance = "Any Capital Trainer — Ironforge (Geofram Bouldertoe, 50, 26) / Stormwind [Skill 125+]",
+            Horde    = "Any Capital Trainer — Orgrimmar (Makaru, 73, 27) / Undercity / Thunder Bluff [Skill 125+]",
+        },
+        artisan = {
+            Alliance = "Any Capital Trainer — Ironforge (Geofram Bouldertoe, 50, 26) / Stormwind [Skill 200+]",
+            Horde    = "Any Capital Trainer — Orgrimmar (Makaru, 73, 27) / Undercity / Thunder Bluff [Skill 200+]",
+        },
+    },
+    {
+        name = "Skinning",
+        key = "skinning",
+        expert = {
+            Alliance = "Any Capital Trainer — Stormwind (Maris Granger, 72, 62) / Ironforge / Darnassus [Skill 125+]",
+            Horde    = "Any Capital Trainer — Orgrimmar (Thuwd, 63, 45) / Undercity / Thunder Bluff [Skill 125+]",
+        },
+        artisan = {
+            Alliance = "Any Capital Trainer — Stormwind (Maris Granger, 72, 62) / Ironforge / Darnassus [Skill 200+]",
+            Horde    = "Any Capital Trainer — Orgrimmar (Thuwd, 63, 45) / Undercity / Thunder Bluff [Skill 200+]",
+        },
+    },
+    {
+        name = "Tailoring",
+        key = "tailoring",
+        expert = {
+            Alliance = "Georgio Bolero — Stormwind (Mage Quarter, 43, 73) [Lvl 20+, Skill 125+]",
+            Horde    = "Josef Gregorian — Undercity (Magic Quarter, 70, 30) [Lvl 20+, Skill 125+]",
+        },
+        artisan = {
+            Alliance = "Timothy Worthington — Theramore Isle, Dustwallow Marsh (66, 51) [Lvl 35+, Skill 200+]",
+            Horde    = "Daryl Stack — Tarren Mill, Hillsbrad Foothills (63, 20) [Lvl 35+, Skill 200+]",
+        },
+    },
+    {
+        name = "Cooking",
+        key = "cooking",
+        expert = {
+            Alliance = "Book (Expert Cookbook): Shandrina — Silverwind Refuge, Ashenvale (49, 67) [Skill 125+]",
+            Horde    = "Book (Expert Cookbook): Wulan — Shadowprey Village, Desolace (26, 69) [Skill 125+]",
+        },
+        artisan = {
+            Alliance = "Quest (Clamlette Surprise): Dirge Quikcleave — Gadgetzan, Tanaris (52, 28) [Lvl 35+, Skill 225]",
+            Horde    = "Quest (Clamlette Surprise): Dirge Quikcleave — Gadgetzan, Tanaris (52, 28) [Lvl 35+, Skill 225]",
+        },
+    },
+    {
+        name = "First Aid",
+        key = "first aid",
+        expert = {
+            Alliance = "Book (Under Wraps): Deneb Walker — Stromgarde Keep, Arathi Highlands (27, 58) [Skill 125+]",
+            Horde    = "Book (Under Wraps): Balai Lok'Wein — Brackenwall Village, Dustwallow Marsh (36, 30) [Skill 125+]",
+        },
+        artisan = {
+            Alliance = "Quest (Triage): Doctor Gustaf VanHowzen — Theramore Isle, Dustwallow Marsh (67, 48) [Lvl 35+, Skill 225]",
+            Horde    = "Quest (Triage): Doctor Gregory Victor — Hammerfall, Arathi Highlands (73, 36) [Lvl 35+, Skill 225]",
+        },
+    },
+    {
+        name = "Fishing",
+        key = "fishing",
+        expert = {
+            Alliance = "Book (The Bass and You): Old Man Heming — Booty Bay, Stranglethorn Vale (27, 77) [Skill 125+]",
+            Horde    = "Book (The Bass and You): Old Man Heming — Booty Bay, Stranglethorn Vale (27, 77) [Skill 125+]",
+        },
+        artisan = {
+            Alliance = "Quest (Nat Pagle, Angler Extreme): Nat Pagle — Dustwallow Marsh (58, 60) [Lvl 35+, Skill 225]",
+            Horde    = "Quest (Nat Pagle, Angler Extreme): Nat Pagle — Dustwallow Marsh (58, 60) [Lvl 35+, Skill 225]",
+        },
+    },
+}
+
+function NS.GetMordecaiTrainerTip(profName, skillVal)
+    if not profName or not skillVal then return nil end
+    local low = profName:lower()
+    local faction = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
+    if faction ~= "Horde" then faction = "Alliance" end
+
+    for _, p in ipairs(NS.ProfessionTrainers) do
+        if low:find(p.key, 1, true) then
+            if skillVal == 140 or skillVal == 150 then
+                return p.name, "Expert (150-225)", p.expert[faction]
+            elseif skillVal == 215 or skillVal == 225 then
+                return p.name, "Artisan (225-300)", p.artisan[faction]
+            end
+        end
+    end
+    return nil
+end
