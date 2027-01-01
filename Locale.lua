@@ -175,6 +175,7 @@ NS.Locales = {
         WARN_FULL_BAGS     = "|cffffb74dPrincess Donut:|r Your bags only have |cffffd100%d|r free slot(s) left, Carl! Sell your trash!",
         SAFE_ROOM_ENTER    = "|cff2ee58aPrincess Donut:|r Ah, a Safe Room! Rested XP engaged. Log out here for bonus XP!",
         AUTOSHOT_TAKEN     = "|cffffd100System AI Camera:|r Milestone Level %d reached — snapping screenshot for the sponsors!",
+        PK_SKULL_EARNED    = "|cffff3333PLAYER KILLER SKULL EARNED!|r |cffffc857%s|r now bears |cffff3333%d Skull(s)|r — watch your back, bounty hunters are watching!",
         DOSSIER_HDR        = "YOUR CRAWLER DOSSIER",
         SHARE_DOSSIER      = "Share Dossier",
         FIELD_NOTES_BTN    = "Field Notes",
@@ -365,6 +366,7 @@ NS.Locales = {
         WARN_FULL_BAGS     = "|cffffb74dPrincess Donut:|r Du har kun |cffffd100%d|r fri(e) taske-plads(er), Carl! Saelg dit skrammel!",
         SAFE_ROOM_ENTER    = "|cff2ee58aPrincess Donut:|r Ah, et Safe Room! Rested XP aktiveret. Log altid ud her for dobbelt kill-XP!",
         AUTOSHOT_TAKEN     = "|cffffd100System AI Kamera:|r Milestone Level %d naaet — tager screenshot til sponsorerne!",
+        PK_SKULL_EARNED    = "|cffff3333PLAYER KILLER SKULL OPTJENT!|r |cffffc857%s|r baerer nu |cffff3333%d Skull(s)|r — pas paa ryggen, dusørjaegerne kigger med!",
         DOSSIER_HDR        = "DIT CRAWLER DOSSIER",
         SHARE_DOSSIER      = "Del Dossier",
         FIELD_NOTES_BTN    = "Field Notes",
@@ -407,6 +409,8 @@ end
 -- English requirement descriptions for all 74 System AI Achievements
 NS.AchDescEN = {
     open_cookbook = "Open Dungeon Anarchist's Cookbook for the first time.",
+    player_killer_1 = "Earn your first Player Killer Skull (kill an enemy player in PvP).",
+    player_killer_10 = "Earn 10 Player Killer Skulls in PvP.",
     barefoot_kill = "Kill an enemy with NO boots equipped (empty Feet slot).",
     barefoot_10 = "Kill 10 enemies with no boots equipped.",
     naked_kill = "Kill an enemy with NO pants equipped (empty Legs slot).",
