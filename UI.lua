@@ -1043,7 +1043,7 @@ local function RenderGearTab(parent, classToken, variant, width)
         y = y - (ch + 10)
     end
 
-    -- 2. Toggle between Solo / Open-World Quest Gear vs Dungeon Chase Gear!
+    -- 2. Toggle between Solo / Open-World Quest Gear, Dungeon Chase Gear & Mordecai's Profession Trainers!
     local gearMode = (NS.DB and NS.DB.gearMode) or "solo"
     local btnSolo = TrackWidget(CreatePillButton(parent, NS.L("GEAR_MODE_SOLO"), 148, 24, function()
         NS.DB.gearMode = "solo"
@@ -1052,15 +1052,70 @@ local function RenderGearTab(parent, classToken, variant, width)
     btnSolo:SetPoint("TOPLEFT", 8, y)
     SetPillActive(btnSolo, gearMode == "solo", COL.ember[1], COL.ember[2], COL.ember[3])
 
-    local btnDung = TrackWidget(CreatePillButton(parent, NS.L("GEAR_MODE_DUNGEON"), 116, 24, function()
+    local btnDung = TrackWidget(CreatePillButton(parent, NS.L("GEAR_MODE_DUNGEON"), 112, 24, function()
         NS.DB.gearMode = "dungeons"
         NS.RefreshUI()
     end))
     btnDung:SetPoint("LEFT", btnSolo, "RIGHT", 6, 0)
     SetPillActive(btnDung, gearMode == "dungeons", COL.gold[1], COL.gold[2], COL.gold[3])
+
+    local btnTrain = TrackWidget(CreatePillButton(parent, NS.L("GEAR_MODE_TRAINERS"), 136, 24, function()
+        NS.DB.gearMode = "trainers"
+        NS.RefreshUI()
+    end))
+    btnTrain:SetPoint("LEFT", btnDung, "RIGHT", 6, 0)
+    SetPillActive(btnTrain, gearMode == "trainers", 0.18, 0.78, 0.42)
     y = y - 32
 
-    if gearMode == "solo" then
+    if gearMode == "trainers" then
+        local playerFaction = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
+        if playerFaction ~= "Horde" then playerFaction = "Alliance" end
+
+        local tHdr = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+        tHdr:SetPoint("TOPLEFT", 10, y)
+        tHdr:SetText("|cffffc857" .. NS.L("TRAINERS_HDR") .. "|r |cffaaaaaa(" .. playerFaction .. ")|r")
+        y = y - 18
+
+        local tSub = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+        tSub:SetPoint("TOPLEFT", 10, y)
+        tSub:SetWidth(width - 24)
+        tSub:SetJustifyH("LEFT")
+        tSub:SetTextColor(0.95, 0.72, 0.35)
+        tSub:SetText(NS.L("TRAINERS_SUB"))
+        y = y - (tSub:GetStringHeight() + 10)
+
+        if NS.ProfessionTrainers then
+            for _, p in ipairs(NS.ProfessionTrainers) do
+                local card = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+                card:SetPoint("TOPLEFT", 8, y)
+                card:SetWidth(width - 18)
+                card:SetBackdrop(FLAT_BG)
+                card:SetBackdropColor(COL.cardBg[1], COL.cardBg[2], COL.cardBg[3], 0.95)
+                card:SetBackdropBorderColor(COL.border[1], COL.border[2], COL.border[3], 0.95)
+
+                local pTitle = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                pTitle:SetPoint("TOPLEFT", 10, -8)
+                pTitle:SetText("|cffffc857" .. p.name .. "|r")
+
+                local expFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                expFS:SetPoint("TOPLEFT", pTitle, "BOTTOMLEFT", 0, -4)
+                expFS:SetWidth(width - 38)
+                expFS:SetJustifyH("LEFT")
+                expFS:SetText("|cff66e0ffExpert (150-225):|r |cffffffff" .. (p.expert[playerFaction] or "") .. "|r")
+
+                local artFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                artFS:SetPoint("TOPLEFT", expFS, "BOTTOMLEFT", 0, -3)
+                artFS:SetWidth(width - 38)
+                artFS:SetJustifyH("LEFT")
+                artFS:SetText("|cff2ee58aArtisan (225-300):|r |cffffffff" .. (p.artisan[playerFaction] or "") .. "|r")
+
+                local ch = 26 + pTitle:GetStringHeight() + expFS:GetStringHeight() + artFS:GetStringHeight()
+                card:SetHeight(math.max(58, ch))
+                y = y - (card:GetHeight() + 5)
+            end
+        end
+        return math.abs(y) + 16
+    elseif gearMode == "solo" then
         local playerFaction = (UnitFactionGroup and UnitFactionGroup("player")) or "Both"
 
         local sHdr = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
