@@ -769,6 +769,26 @@ NS.Achievements = {
         aiText = "You made friends! Or at least temporary meat-shields. Either way, good for survival!",
         reward = "Shared Blame Certificate",
     },
+    {
+        id = "player_killer_1",
+        name = "Marked for Blood",
+        category = "Combat",
+        icon = "Interface\\Icons\\INV_Misc_Bone_Skull_02",
+        goal = 1,
+        desc = "Faa dit foerste Player Killer Skull (draeb en fjendtlig spiller i PvP).",
+        aiText = "YOU KILLED ANOTHER CRAWLER?! A shiny red Player Killer Skull now floats above your head. The ratings are INSANE!",
+        reward = "Player Killer Skull (Crimson Edition)",
+    },
+    {
+        id = "player_killer_10",
+        name = "Most Wanted Crawler",
+        category = "Combat",
+        icon = "Interface\\Icons\\Ability_Creature_Cursed_02",
+        goal = 10,
+        desc = "Saml 10 Player Killer Skulls i PvP.",
+        aiText = "TEN Player Killer Skulls! Half the dungeon wants your head on a pike. Carl would tell you to run.",
+        reward = "Bounty Board VIP Poster",
+    },
 }
 
 -- Build lookup by ID
