@@ -1267,8 +1267,8 @@ local function RenderCrawlersTab(parent, width)
     SetPillActive(sortBtn, sortMode == "ach", 0.18, 0.78, 0.42)
     y = y - 72
 
-    -- Quick System AI QoL Bar (Loot Appraisal, Auto-Quest, Mordecai's Scrap & Repair, Floor Boss Prep)
-    local qolCard = CreateCard(parent, width - 12, 62, 6, y)
+    -- Quick System AI QoL Bar (Loot Appraisal, Auto-Quest, Mordecai's Scrap & Repair, Warnings, Donut AI, Auto-Shot, Floor Prep)
+    local qolCard = CreateCard(parent, width - 12, 86, 6, y)
     qolCard:SetBackdropColor(0.09, 0.08, 0.07, 0.95)
     local appOn = (NS.DB == nil) or (NS.DB.enableLootAppraisal ~= false)
     local appBtn = CreatePillButton(qolCard, appOn and NS.L("APPRAISAL_ON") or NS.L("APPRAISAL_OFF"), 126, 22, function()
@@ -1308,10 +1308,107 @@ local function RenderCrawlersTab(parent, width)
     aqBtn:SetPoint("TOPLEFT", appBtn, "BOTTOMLEFT", 0, -5)
     SetPillActive(aqBtn, aqOn, 0.18, 0.78, 0.42)
 
+    local warnOn = (NS.DB == nil) or (NS.DB.survivalWarnings ~= false)
+    local warnBtn = CreatePillButton(qolCard, warnOn and NS.L("WARNINGS_ON") or NS.L("WARNINGS_OFF"), 112, 22, function()
+        if NS.DB then NS.DB.survivalWarnings = not (NS.DB.survivalWarnings ~= false); NS.RefreshUI() end
+    end)
+    warnBtn:SetPoint("LEFT", aqBtn, "RIGHT", 6, 0)
+    SetPillActive(warnBtn, warnOn, 0.18, 0.78, 0.42)
+
+    local donutOn = (NS.DB == nil) or (NS.DB.donutFlavor ~= false)
+    local donutBtn = CreatePillButton(qolCard, donutOn and NS.L("DONUT_ON") or NS.L("DONUT_OFF"), 104, 22, function()
+        if NS.DB then NS.DB.donutFlavor = not (NS.DB.donutFlavor ~= false); NS.RefreshUI() end
+    end)
+    donutBtn:SetPoint("LEFT", warnBtn, "RIGHT", 6, 0)
+    SetPillActive(donutBtn, donutOn, 0.18, 0.78, 0.42)
+
+    local shotOn = (NS.DB ~= nil) and (NS.DB.autoScreenshot == true)
+    local shotBtn = CreatePillButton(qolCard, shotOn and NS.L("AUTOSHOT_ON") or NS.L("AUTOSHOT_OFF"), 102, 22, function()
+        if NS.DB then NS.DB.autoScreenshot = not (NS.DB.autoScreenshot == true); NS.RefreshUI() end
+    end)
+    shotBtn:SetPoint("LEFT", donutBtn, "RIGHT", 6, 0)
+    SetPillActive(shotBtn, shotOn, 0.18, 0.78, 0.42)
+
     local aqHint = qolCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    aqHint:SetPoint("LEFT", aqBtn, "RIGHT", 8, 0)
-    aqHint:SetText("|cff9e9588(Hold Shift at NPC to pause • Stops when 2+ reward choices)|r")
-    y = y - 68
+    aqHint:SetPoint("TOPLEFT", aqBtn, "BOTTOMLEFT", 2, -5)
+    aqHint:SetText("|cff9e9588Auto-Quest: Hold Shift at NPC to pause • Stops when 2+ reward choices|r")
+    y = y - 92
+
+    -- Personal Crawler Dossier Card + Share + Field Notes Toggle
+    if NS.GetCrawlerDossier then
+        local d = NS.GetCrawlerDossier()
+        local boxes = (NS.DB and NS.DB.boxesOpened) or 0
+        local jg = math.floor((d.junkCopper or 0) / 10000)
+        local js = math.floor(((d.junkCopper or 0) % 10000) / 100)
+        local junkStr = (jg > 0) and (jg .. "g " .. js .. "s") or (js .. "s")
+
+        local dosCard = CreateCard(parent, width - 12, 56, 6, y)
+        dosCard:SetBackdropColor(0.12, 0.09, 0.06, 0.97)
+        dosCard:SetBackdropBorderColor(COL.gold[1] * 0.85, COL.gold[2] * 0.85, COL.gold[3] * 0.85, 0.9)
+
+        local dTitle = dosCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        dTitle:SetPoint("TOPLEFT", 10, -8)
+        dTitle:SetText("|cffffc857" .. NS.L("DOSSIER_HDR") .. "|r")
+
+        local dStats = dosCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        dStats:SetPoint("TOPLEFT", 10, -24)
+        dStats:SetWidth(width - 246)
+        dStats:SetJustifyH("LEFT")
+        dStats:SetText(string.format(
+            "Kills: |cff2ee58a%d|r  •  Deaths: |cffff5252%d|r  •  Streak: |cffffd100%d|r (Best: %d)\nQuests: |cff66e0ff%d|r  •  Boxes: |cffff66ff%d|r  •  Junk Gold: |cffffd700%s|r",
+            d.kills or 0, d.deaths or 0, d.streak or 0, d.bestStreak or 0, d.quests or 0, boxes, junkStr
+        ))
+
+        local shareBtn = CreatePillButton(dosCard, NS.L("SHARE_DOSSIER"), 102, 22, function()
+            if NS.ShareDossierToChat then NS.ShareDossierToChat() end
+        end)
+        shareBtn:SetPoint("TOPRIGHT", -10, -8)
+        SetPillActive(shareBtn, true, COL.gold[1], COL.gold[2], COL.gold[3])
+
+        local fnOpen = NS.DB and NS.DB.showFieldNotes == true
+        local fnBtn = CreatePillButton(dosCard, NS.L("FIELD_NOTES_BTN"), 102, 22, function()
+            if NS.DB then
+                NS.DB.showFieldNotes = not (NS.DB.showFieldNotes == true)
+                NS.RefreshUI()
+            end
+        end)
+        fnBtn:SetPoint("RIGHT", shareBtn, "LEFT", -6, 0)
+        SetPillActive(fnBtn, fnOpen, 0.25, 0.72, 0.96)
+
+        y = y - 62
+
+        -- Collapsible New-Player "Field Notes" Panel
+        if fnOpen and NS.GetFieldNotesForClass then
+            local pClass = select(1, NS.GetPlayerInfo())
+            local notes = NS.GetFieldNotesForClass(pClass)
+            local fnHdr = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+            fnHdr:SetPoint("TOPLEFT", 10, y)
+            fnHdr:SetText("|cff66e0ff" .. NS.L("FIELD_NOTES_HDR") .. "|r")
+            y = y - 20
+
+            for _, n in ipairs(notes) do
+                local nCard = CreateCard(parent, width - 12, 56, 6, y)
+                nCard:SetBackdropColor(0.07, 0.10, 0.13, 0.95)
+                nCard:SetBackdropBorderColor(0.25, 0.58, 0.80, 0.85)
+
+                local nt = nCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                nt:SetPoint("TOPLEFT", 10, -8)
+                nt:SetText("|cffffd100" .. n.title .. "|r")
+
+                local nb = nCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                nb:SetPoint("TOPLEFT", nt, "BOTTOMLEFT", 0, -4)
+                nb:SetWidth(width - 34)
+                nb:SetJustifyH("LEFT")
+                nb:SetTextColor(0.88, 0.90, 0.92)
+                nb:SetText(n.body)
+
+                local nh = 24 + nt:GetStringHeight() + nb:GetStringHeight()
+                nCard:SetHeight(math.max(46, nh))
+                y = y - (nCard:GetHeight() + 5)
+            end
+            y = y - 6
+        end
+    end
 
     -- Crawler List Cards
     for rankIdx, item in ipairs(crawlers) do
