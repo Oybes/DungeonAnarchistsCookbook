@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.6.5"
+NS.Version = "1.7.0"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
@@ -462,6 +462,12 @@ SlashCmdList["DUNGEONANARCHISTSCOOKBOOK"] = function(msg)
         if NS.DB then
             NS.DB.achSound = (NS.DB.achSound == false) and true or false
             NS.Print(NS.DB.achSound and NS.L("SOUND_ON") or NS.L("SOUND_OFF"))
+            if NS.RefreshUI then NS.RefreshUI() end
+        end
+    elseif msg == "quest" or msg == "autoquest" then
+        if NS.DB then
+            NS.DB.autoQuest = not (NS.DB.autoQuest == true)
+            NS.Print(NS.DB.autoQuest and NS.L("AUTOQUEST_MSG_ON") or NS.L("AUTOQUEST_MSG_OFF"))
             if NS.RefreshUI then NS.RefreshUI() end
         end
     elseif msg == "resetach" then
