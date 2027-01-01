@@ -146,7 +146,14 @@ local function GetMyAchievementCount()
     return 0
 end
 
-local function UpsertCrawler(charKey, name, realm, classToken, level, petName, version, claimedNum, achCount)
+local function GetMyPKSkulls()
+    if NS.DB and NS.DB.dossier and type(NS.DB.dossier.pkSkulls) == "number" then
+        return NS.DB.dossier.pkSkulls
+    end
+    return 0
+end
+
+local function UpsertCrawler(charKey, name, realm, classToken, level, petName, version, claimedNum, achCount, pkSkulls)
     local db = DungeonAnarchistsCookbookGlobalDB
     if not db or not db.crawlers or not charKey then return nil end
 
@@ -230,6 +237,10 @@ local function UpsertCrawler(charKey, name, realm, classToken, level, petName, v
     local newAch = tonumber(achCount)
     local finalAch = (newAch and newAch >= 0) and math.max(prevAch, newAch) or prevAch
 
+    local prevPK = (existing and tonumber(existing.pk)) or 0
+    local newPK = tonumber(pkSkulls)
+    local finalPK = (newPK and newPK >= 0) and math.max(prevPK, newPK) or prevPK
+
     db.crawlers[charKey] = {
         num = finalNum,
         name = name or (existing and existing.name) or charKey:match("^([^%-]+)") or charKey,
@@ -237,8 +248,9 @@ local function UpsertCrawler(charKey, name, realm, classToken, level, petName, v
         class = (classToken and classToken ~= "") and classToken or (existing and existing.class) or "WARRIOR",
         level = (level and level > 0) and level or (existing and existing.level) or 0,
         pet = finalPet,
-        version = (version and version ~= "") and version or (existing and existing.version) or (NS.Version or "1.6.0"),
+        version = (version and version ~= "") and version or (existing and existing.version) or (NS.Version or "1.9.0"),
         ach = finalAch,
+        pk = finalPK,
         founder = reserved ~= nil,
         title = reserved and reserved.title or nil,
         lastSeen = date("%Y-%m-%d"),
@@ -270,7 +282,7 @@ function NS.InitCrawlerRegistry()
     local charKey, cleanName, cleanRealm = GetCharKey(playerName, GetRealmName and GetRealmName())
     if charKey then
         local petName = GetPlayerPetName(classToken)
-        UpsertCrawler(charKey, cleanName, cleanRealm, classToken, level, petName, NS.Version, nil, GetMyAchievementCount())
+        UpsertCrawler(charKey, cleanName, cleanRealm, classToken, level, petName, NS.Version, nil, GetMyAchievementCount(), GetMyPKSkulls())
     end
 end
 
@@ -357,15 +369,16 @@ local function GetActiveChannels()
 end
 
 local function BuildPayload(tag, entry, charKey)
-    return string.format("%s|%d|%s|%s|%d|%s|%s|%d",
+    return string.format("%s|%d|%s|%s|%d|%s|%s|%d|%d",
         tag,
         entry.num or 3,
         SanitizeField(charKey),
         SanitizeField(entry.class or "WARRIOR"),
         tonumber(entry.level) or 0,
         SanitizeField(entry.pet or ""),
-        SanitizeField(entry.version or NS.Version or "1.6.0"),
-        tonumber(entry.ach) or 0
+        SanitizeField(entry.version or NS.Version or "1.9.0"),
+        tonumber(entry.ach) or 0,
+        tonumber(entry.pk) or 0
     )
 end
 
@@ -378,7 +391,7 @@ function NS.BroadcastCrawlerHello(force)
     local charKey, cleanName, cleanRealm = GetCharKey(playerName, GetRealmName and GetRealmName())
     if not charKey then return end
     local petName = GetPlayerPetName(classToken)
-    local entry = UpsertCrawler(charKey, cleanName, cleanRealm, classToken, level, petName, NS.Version, nil, GetMyAchievementCount())
+    local entry = UpsertCrawler(charKey, cleanName, cleanRealm, classToken, level, petName, NS.Version, nil, GetMyAchievementCount(), GetMyPKSkulls())
     if not entry then return end
 
     local channels = GetActiveChannels()
@@ -426,7 +439,7 @@ local function HandleIncomingMessage(msg, channel, sender)
         return
     end
 
-    local tag, numStr, charKey, cls, lvlStr, pet, ver, achStr = strsplit("|", msg)
+    local tag, numStr, charKey, cls, lvlStr, pet, ver, achStr, pkStr = strsplit("|", msg)
     if (tag ~= "HELLO" and tag ~= "ENTRY") or not charKey or charKey == "" then return end
     if myKey and charKey == myKey then return end
 
@@ -434,7 +447,7 @@ local function HandleIncomingMessage(msg, channel, sender)
     namePart = namePart or charKey
     realmPart = realmPart or ""
 
-    local entry = UpsertCrawler(charKey, namePart, realmPart, cls, tonumber(lvlStr) or 0, pet, ver, tonumber(numStr), tonumber(achStr))
+    local entry = UpsertCrawler(charKey, namePart, realmPart, cls, tonumber(lvlStr) or 0, pet, ver, tonumber(numStr), tonumber(achStr), tonumber(pkStr))
     if not entry then return end
 
     -- Fun System AI greeting when detecting Founder #1 (Krymmel) or Co-Founder #2 (Nyssia)!
