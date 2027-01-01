@@ -782,7 +782,11 @@ local function FindBestBagConsumable(patterns)
                     if okI then link = l end
                 end
                 if link and type(link) == "string" then
-                    local itemName, _, _, _, minLvl, itemType, itemSubType = GetItemInfo(link)
+                    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+                    local itemName, _, _, _, minLvl, itemType, itemSubType
+                    if getInfo then
+                        itemName, _, _, _, minLvl, itemType, itemSubType = getInfo(link)
+                    end
                     if itemName and (not minLvl or minLvl <= playerLvl) then
                         local low = itemName:lower()
                         local isConsumable = (itemType == "Consumable") or (itemSubType == "Food & Drink")
