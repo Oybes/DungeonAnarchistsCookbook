@@ -761,6 +761,101 @@ function NS.GetMissingClassReminders()
     return reminders
 end
 
+-- Out-of-Combat Recovery Helper (Drink / Eat / Create Healthstone / Conjure Water)
+local function FindBestBagConsumable(patterns)
+    local getNumSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+    local getItemInfo = (C_Container and C_Container.GetContainerItemInfo) or nil
+    if not getNumSlots then return nil end
+    local bestName, bestReq = nil, -1
+    local playerLvl = (UnitLevel and UnitLevel("player")) or 1
+
+    for bag = 0, 4 do
+        local okS, numSlots = pcall(getNumSlots, bag)
+        if okS and type(numSlots) == "number" then
+            for slot = 1, numSlots do
+                local link = nil
+                if getItemInfo then
+                    local okI, info = pcall(getItemInfo, bag, slot)
+                    if okI and info then link = info.hyperlink end
+                elseif GetContainerItemLink then
+                    local okI, l = pcall(GetContainerItemLink, bag, slot)
+                    if okI then link = l end
+                end
+                if link and type(link) == "string" then
+                    local itemName, _, _, _, minLvl, itemType, itemSubType = GetItemInfo(link)
+                    if itemName and (not minLvl or minLvl <= playerLvl) then
+                        local low = itemName:lower()
+                        local isConsumable = (itemType == "Consumable") or (itemSubType == "Food & Drink")
+                        if isConsumable then
+                            for _, pat in ipairs(patterns) do
+                                if low:find(pat, 1, true) then
+                                    local score = minLvl or 0
+                                    if score > bestReq then
+                                        bestReq = score
+                                        bestName = itemName
+                                    end
+                                    break
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return bestName
+end
+
+function NS.GetOutOfCombatRecovery()
+    if NS.DB and NS.DB.showBuffReminder == false then return nil end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return nil end
+    if UnitAffectingCombat and UnitAffectingCombat("player") then return nil end
+    if IsMounted and IsMounted() then return nil end
+    if PlayerHasBuff("Drink") or PlayerHasBuff("Food") or PlayerHasBuff("Refreshment") then return nil end
+
+    local classToken = select(1, NS.GetPlayerInfo())
+    local hpPct, manaPct = 100, 100
+
+    pcall(function()
+        local hp, maxHp = UnitHealth("player"), UnitHealthMax("player")
+        if not IsSecret(hp) and not IsSecret(maxHp) and type(hp) == "number" and type(maxHp) == "number" and maxHp > 0 then
+            hpPct = (hp / maxHp) * 100
+        end
+    end)
+
+    local powerType = UnitPowerType and UnitPowerType("player")
+    if powerType == 0 then
+        pcall(function()
+            local mp, maxMp = UnitPower("player", 0), UnitPowerMax("player", 0)
+            if not IsSecret(mp) and not IsSecret(maxMp) and type(mp) == "number" and type(maxMp) == "number" and maxMp > 0 then
+                manaPct = (mp / maxMp) * 100
+            end
+        end)
+    end
+
+    -- Low Mana -> Drink Water (or Conjure Water for Mage)
+    if powerType == 0 and manaPct < 65 then
+        local drink = FindBestBagConsumable({ "water", "nectar", "milk", "melon juice", "moonberry", "morning glory", "crystal water", "glacier water", "sparkling", "tea" })
+        if drink then
+            return { label = "Drink: " .. drink, actionType = "item", target = drink }
+        elseif classToken == "MAGE" and NS.IsAbilityKnown(0, "Conjure Water") then
+            return { label = "Conjure Water", actionType = "spell", target = "Conjure Water" }
+        end
+    end
+
+    -- Low HP -> Eat Food (or Healthstone / Conjure Food)
+    if hpPct < 70 then
+        local food = FindBestBagConsumable({ "bread", "meat", "cheese", "steak", "jerky", "fish", "muffin", "pie", "boar", "haunch", "mutton", "pork", "wolf", "roast", "stew", "soup", "cake", "roll", "bisque", "crab", "snapper", "quail", "banana", "apple", "melon" })
+        if food then
+            return { label = "Eat: " .. food, actionType = "item", target = food }
+        elseif classToken == "WARLOCK" and NS.IsAbilityKnown(0, "Create Healthstone") then
+            return { label = "Create Healthstone", actionType = "spell", target = "Create Healthstone" }
+        end
+    end
+
+    return nil
+end
+
 function NS.GetUnspentTalentPoints()
     if UnitCharacterPoints then
         local ok, pts = pcall(UnitCharacterPoints, "player")
