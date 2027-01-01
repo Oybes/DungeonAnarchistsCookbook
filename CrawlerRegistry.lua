@@ -138,7 +138,15 @@ local function EnsureReservedSeeded()
     end
 end
 
-local function UpsertCrawler(charKey, name, realm, classToken, level, petName, version, claimedNum)
+local function GetMyAchievementCount()
+    if NS.GetAchievementCounts then
+        local u = NS.GetAchievementCounts()
+        return tonumber(u) or 0
+    end
+    return 0
+end
+
+local function UpsertCrawler(charKey, name, realm, classToken, level, petName, version, claimedNum, achCount)
     local db = DungeonAnarchistsCookbookGlobalDB
     if not db or not db.crawlers or not charKey then return nil end
 
@@ -218,6 +226,10 @@ local function UpsertCrawler(charKey, name, realm, classToken, level, petName, v
         finalPet = ""
     end
 
+    local prevAch = (existing and tonumber(existing.ach)) or 0
+    local newAch = tonumber(achCount)
+    local finalAch = (newAch and newAch >= 0) and math.max(prevAch, newAch) or prevAch
+
     db.crawlers[charKey] = {
         num = finalNum,
         name = name or (existing and existing.name) or charKey:match("^([^%-]+)") or charKey,
@@ -225,7 +237,8 @@ local function UpsertCrawler(charKey, name, realm, classToken, level, petName, v
         class = (classToken and classToken ~= "") and classToken or (existing and existing.class) or "WARRIOR",
         level = (level and level > 0) and level or (existing and existing.level) or 0,
         pet = finalPet,
-        version = (version and version ~= "") and version or (existing and existing.version) or (NS.Version or "1.5.0"),
+        version = (version and version ~= "") and version or (existing and existing.version) or (NS.Version or "1.6.0"),
+        ach = finalAch,
         founder = reserved ~= nil,
         title = reserved and reserved.title or nil,
         lastSeen = date("%Y-%m-%d"),
@@ -257,7 +270,7 @@ function NS.InitCrawlerRegistry()
     local charKey, cleanName, cleanRealm = GetCharKey(playerName, GetRealmName and GetRealmName())
     if charKey then
         local petName = GetPlayerPetName(classToken)
-        UpsertCrawler(charKey, cleanName, cleanRealm, classToken, level, petName, NS.Version, nil)
+        UpsertCrawler(charKey, cleanName, cleanRealm, classToken, level, petName, NS.Version, nil, GetMyAchievementCount())
     end
 end
 
@@ -298,7 +311,7 @@ function NS.GetCrawlerCount()
     return count
 end
 
-function NS.GetAllCrawlersSorted()
+function NS.GetAllCrawlersSorted(sortBy)
     if not DungeonAnarchistsCookbookGlobalDB or not DungeonAnarchistsCookbookGlobalDB.crawlers then
         NS.InitCrawlerRegistry()
     end
@@ -307,6 +320,10 @@ function NS.GetAllCrawlersSorted()
         table.insert(list, { key = k, entry = e })
     end
     table.sort(list, function(a, b)
+        if sortBy == "ach" then
+            local aa, ab = tonumber(a.entry.ach) or 0, tonumber(b.entry.ach) or 0
+            if aa ~= ab then return aa > ab end
+        end
         local na, nb = a.entry.num or 99999, b.entry.num or 99999
         if na ~= nb then return na < nb end
         return (a.key or "") < (b.key or "")
@@ -340,14 +357,15 @@ local function GetActiveChannels()
 end
 
 local function BuildPayload(tag, entry, charKey)
-    return string.format("%s|%d|%s|%s|%d|%s|%s",
+    return string.format("%s|%d|%s|%s|%d|%s|%s|%d",
         tag,
         entry.num or 3,
         SanitizeField(charKey),
         SanitizeField(entry.class or "WARRIOR"),
         tonumber(entry.level) or 0,
         SanitizeField(entry.pet or ""),
-        SanitizeField(entry.version or NS.Version or "1.5.0")
+        SanitizeField(entry.version or NS.Version or "1.6.0"),
+        tonumber(entry.ach) or 0
     )
 end
 
@@ -360,7 +378,7 @@ function NS.BroadcastCrawlerHello(force)
     local charKey, cleanName, cleanRealm = GetCharKey(playerName, GetRealmName and GetRealmName())
     if not charKey then return end
     local petName = GetPlayerPetName(classToken)
-    local entry = UpsertCrawler(charKey, cleanName, cleanRealm, classToken, level, petName, NS.Version, nil)
+    local entry = UpsertCrawler(charKey, cleanName, cleanRealm, classToken, level, petName, NS.Version, nil, GetMyAchievementCount())
     if not entry then return end
 
     local channels = GetActiveChannels()
@@ -408,7 +426,7 @@ local function HandleIncomingMessage(msg, channel, sender)
         return
     end
 
-    local tag, numStr, charKey, cls, lvlStr, pet, ver = strsplit("|", msg)
+    local tag, numStr, charKey, cls, lvlStr, pet, ver, achStr = strsplit("|", msg)
     if (tag ~= "HELLO" and tag ~= "ENTRY") or not charKey or charKey == "" then return end
     if myKey and charKey == myKey then return end
 
@@ -416,7 +434,7 @@ local function HandleIncomingMessage(msg, channel, sender)
     namePart = namePart or charKey
     realmPart = realmPart or ""
 
-    local entry = UpsertCrawler(charKey, namePart, realmPart, cls, tonumber(lvlStr) or 0, pet, ver, tonumber(numStr))
+    local entry = UpsertCrawler(charKey, namePart, realmPart, cls, tonumber(lvlStr) or 0, pet, ver, tonumber(numStr), tonumber(achStr))
     if not entry then return end
 
     -- Fun System AI greeting when detecting Founder #1 (Krymmel) or Co-Founder #2 (Nyssia)!
