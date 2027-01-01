@@ -1453,10 +1453,31 @@ local function ShouldShowHUDNow()
     return false
 end
 
+local function PositionBuffBtnUnderHUD()
+    if not hudBuffBtn or not hudFrame then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    local scale = hudFrame:GetScale() or 1
+    local left = hudFrame:GetLeft()
+    local bottom = hudFrame:GetBottom()
+    local width = hudFrame:GetWidth()
+    if left and bottom and width then
+        hudBuffBtn:SetScale(scale)
+        hudBuffBtn:SetWidth(math.max(120, width - 16))
+        hudBuffBtn:SetFrameStrata(hudFrame:GetFrameStrata() or "MEDIUM")
+        hudBuffBtn:SetFrameLevel((hudFrame:GetFrameLevel() or 1) + 10)
+        hudBuffBtn:ClearAllPoints()
+        hudBuffBtn:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left + 8, bottom + 8)
+    end
+end
+
 local function RefreshHUD()
     if not hudFrame then return end
+    local inLockdown = InCombatLockdown and InCombatLockdown()
     if not ShouldShowHUDNow() then
         hudFrame:Hide()
+        if hudBuffBtn then
+            if inLockdown then hudBuffBtn:SetAlpha(0) else hudBuffBtn:Hide() end
+        end
         return
     end
     hudFrame:Show()
@@ -1584,7 +1605,6 @@ local function RefreshHUD()
         end
 
         local baseH = 118
-        local inLockdown = InCombatLockdown and InCombatLockdown()
         if hudBuffBtn and inLockdown then
             hudBuffBtn:SetAlpha(0)
         end
@@ -1641,9 +1661,6 @@ local function RefreshHUD()
                     end
                     hudBuffFS:SetText("|cffffb74d! " .. NS.L("MISSING_BUFF") .. "|r |cffffffff" .. table.concat(labels, ", ") .. "|r")
                 end
-                hudBuffBtn:ClearAllPoints()
-                hudBuffBtn:SetPoint("BOTTOMLEFT", 8, 8)
-                hudBuffBtn:SetPoint("BOTTOMRIGHT", -8, 8)
                 hudBuffBtn:SetAlpha(1)
                 hudBuffBtn:Show()
             end
@@ -1653,6 +1670,9 @@ local function RefreshHUD()
             if hudBuffBtn and not inLockdown then hudBuffBtn:Hide() end
         end
         hudFrame:SetHeight(baseH)
+        if hudBuffBtn and hudBuffBtn:IsShown() and not inLockdown then
+            PositionBuffBtnUnderHUD()
+        end
     else
         -- Classic List View (with live known/missing & cooldown indicators!)
         SetFlowElementsVisible(false)
@@ -1890,7 +1910,8 @@ local function CreateHUD()
     hudMissingBar:Hide()
 
     -- Clickable Out-of-Combat Self-Buff / Pet Summon SecureActionButton (All 9 Classes!)
-    hudBuffBtn = CreateFrame("Button", "DungeonAnarchistsCookbookBuffBtn", hudFrame, "SecureActionButtonTemplate, BackdropTemplate")
+    -- Parented & anchored ONLY to UIParent so hudFrame NEVER becomes protected during combat lockdown!
+    hudBuffBtn = CreateFrame("Button", "DungeonAnarchistsCookbookBuffBtn", UIParent, "SecureActionButtonTemplate, BackdropTemplate")
     hudBuffBtn:SetHeight(22)
     hudBuffBtn:SetBackdrop(FLAT_BG)
     hudBuffBtn:SetBackdropColor(0.20, 0.13, 0.04, 0.96)
