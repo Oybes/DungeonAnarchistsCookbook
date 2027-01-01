@@ -166,6 +166,7 @@ NS.Locales = {
         REPAIR_OFF         = "Auto-Repair: OFF",
         APPRAISAL_ON       = "Loot Appraisal: ON",
         APPRAISAL_OFF      = "Loot Appraisal: OFF",
+        CHECK_COOKBOOK_CHAT = "Check your Cookbook:",
     },
 
     da = {
@@ -330,6 +331,7 @@ NS.Locales = {
         REPAIR_OFF         = "Auto-Repair: FRA",
         APPRAISAL_ON       = "Loot Appraisal: TIL",
         APPRAISAL_OFF      = "Loot Appraisal: FRA",
+        CHECK_COOKBOOK_CHAT = "Tjek din Cookbook:",
     },
 }
 
