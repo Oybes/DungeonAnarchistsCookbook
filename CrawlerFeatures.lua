@@ -318,6 +318,7 @@ local function HandleMerchantShow()
         end
 
         if soldCount > 0 and totalCopper > 0 then
+            if NS.AddDossierJunkCopper then NS.AddDossierJunkCopper(totalCopper) end
             NS.Print(string.format(NS.L("JUNK_SOLD_MSG"), soldCount, FormatCopper(totalCopper)))
         end
     end
