@@ -1267,14 +1267,14 @@ local function RenderCrawlersTab(parent, width)
     SetPillActive(sortBtn, sortMode == "ach", 0.18, 0.78, 0.42)
     y = y - 72
 
-    -- Quick System AI QoL Bar (Loot Appraisal, Mordecai's Scrap & Repair, Floor Boss Prep)
-    local qolCard = CreateCard(parent, width - 12, 34, 6, y)
+    -- Quick System AI QoL Bar (Loot Appraisal, Auto-Quest, Mordecai's Scrap & Repair, Floor Boss Prep)
+    local qolCard = CreateCard(parent, width - 12, 62, 6, y)
     qolCard:SetBackdropColor(0.09, 0.08, 0.07, 0.95)
     local appOn = (NS.DB == nil) or (NS.DB.enableLootAppraisal ~= false)
     local appBtn = CreatePillButton(qolCard, appOn and NS.L("APPRAISAL_ON") or NS.L("APPRAISAL_OFF"), 126, 22, function()
         if NS.DB then NS.DB.enableLootAppraisal = not (NS.DB.enableLootAppraisal ~= false); NS.RefreshUI() end
     end)
-    appBtn:SetPoint("LEFT", 8, 0)
+    appBtn:SetPoint("TOPLEFT", 8, -7)
     SetPillActive(appBtn, appOn, 0.18, 0.78, 0.42)
 
     local junkOn = (NS.DB == nil) or (NS.DB.autoSellJunk ~= false)
@@ -1294,9 +1294,24 @@ local function RenderCrawlersTab(parent, width)
     local prepBtn = CreatePillButton(qolCard, "Floor Prep", 82, 22, function()
         if NS.ShowFloorBossPrep then NS.ShowFloorBossPrep(true) end
     end)
-    prepBtn:SetPoint("RIGHT", -8, 0)
+    prepBtn:SetPoint("TOPRIGHT", -8, -7)
     SetPillActive(prepBtn, true, COL.ember[1], COL.ember[2], COL.ember[3])
-    y = y - 40
+
+    local aqOn = (NS.DB ~= nil) and (NS.DB.autoQuest == true)
+    local aqBtn = CreatePillButton(qolCard, aqOn and NS.L("AUTOQUEST_ON") or NS.L("AUTOQUEST_OFF"), 126, 22, function()
+        if NS.DB then
+            NS.DB.autoQuest = not (NS.DB.autoQuest == true)
+            NS.Print(NS.DB.autoQuest and NS.L("AUTOQUEST_MSG_ON") or NS.L("AUTOQUEST_MSG_OFF"))
+            NS.RefreshUI()
+        end
+    end)
+    aqBtn:SetPoint("TOPLEFT", appBtn, "BOTTOMLEFT", 0, -5)
+    SetPillActive(aqBtn, aqOn, 0.18, 0.78, 0.42)
+
+    local aqHint = qolCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    aqHint:SetPoint("LEFT", aqBtn, "RIGHT", 8, 0)
+    aqHint:SetText("|cff9e9588(Hold Shift at NPC to pause • Stops when 2+ reward choices)|r")
+    y = y - 68
 
     -- Crawler List Cards
     for rankIdx, item in ipairs(crawlers) do
