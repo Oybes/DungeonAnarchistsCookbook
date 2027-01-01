@@ -1955,10 +1955,12 @@ local function CreateHUD()
     pcall(hudVisWatcher.RegisterEvent, hudVisWatcher, "SPELL_UPDATE_COOLDOWN")
     pcall(hudVisWatcher.RegisterEvent, hudVisWatcher, "UNIT_AURA")
     pcall(hudVisWatcher.RegisterEvent, hudVisWatcher, "CHARACTER_POINTS_CHANGED")
+    pcall(hudVisWatcher.RegisterEvent, hudVisWatcher, "TRAIT_CONFIG_UPDATED")
+    pcall(hudVisWatcher.RegisterEvent, hudVisWatcher, "ACTIVE_TALENT_GROUP_CHANGED")
     hudVisWatcher:SetScript("OnEvent", function(self, event, unit)
         if event == "UNIT_AURA" and unit ~= "player" and unit ~= "target" then return end
         RefreshHUD()
-        if event == "CHARACTER_POINTS_CHANGED" and mainFrame and mainFrame:IsShown() and NS.RefreshUI then
+        if (event == "CHARACTER_POINTS_CHANGED" or event == "TRAIT_CONFIG_UPDATED" or event == "ACTIVE_TALENT_GROUP_CHANGED") and mainFrame and mainFrame:IsShown() and NS.RefreshUI then
             NS.RefreshUI()
         end
     end)
@@ -2592,22 +2594,56 @@ local function RefreshTalentDock()
 
     talentDock.subFS:SetText("|cffffc857" .. (variant and variant.name or "") .. "|r\n|cffaaaaaa" .. (tPath.split or "") .. "|r")
 
-    -- Find starting step index at or after player's current level
-    local startIdx = 1
-    local targetLvl = math.max(10, playerLevel)
-    for i, st in ipairs(tPath.steps) do
-        if targetLvl <= st.to then
-            startIdx = i
-            break
+    local unspentPts = NS.GetUnspentTalentPoints and NS.GetUnspentTalentPoints() or 0
+    local learnedRanks = NS.GetLearnedTalentRanks and NS.GetLearnedTalentRanks() or {}
+
+    local function GetStepTargetRank(rankStr)
+        if not rankStr then return nil end
+        local hi = rankStr:match("%-(%d+)/") or rankStr:match("^(%d+)/")
+        return tonumber(hi)
+    end
+
+    local function IsStepComplete(st)
+        local info = learnedRanks[(st.name or ""):lower()]
+        if not info then return false end
+        local targetRank = GetStepTargetRank(st.rank) or info.max or 1
+        return info.cur >= targetRank
+    end
+
+    -- Build filtered list of remaining (uncompleted) steps, or fall back to level-based
+    local effectiveLvl = (unspentPts > 0) and math.max(10, playerLevel - unspentPts + 1) or math.min(60, playerLevel + 1)
+    local hasLearnedData = next(learnedRanks) ~= nil
+    local upcomingSteps = {}
+
+    if hasLearnedData then
+        for _, st in ipairs(tPath.steps) do
+            if not IsStepComplete(st) then
+                table.insert(upcomingSteps, st)
+            end
+        end
+    end
+
+    if #upcomingSteps == 0 then
+        local startIdx = 1
+        for i, st in ipairs(tPath.steps) do
+            if effectiveLvl <= st.to then
+                startIdx = i
+                break
+            end
+        end
+        for i = startIdx, #tPath.steps do
+            table.insert(upcomingSteps, tPath.steps[i])
         end
     end
 
     local y = -56
-    local maxShow = math.min(#tPath.steps, startIdx + 7)
-    for i = startIdx, maxShow do
-        local st = tPath.steps[i]
-        local isNow = (i == startIdx)
+    local maxShow = math.min(#upcomingSteps, 8)
+    for i = 1, maxShow do
+        local st = upcomingSteps[i]
+        local isNow = (i == 1)
         local lvlRange = (st.from == st.to) and ("Lvl " .. st.from) or ("Lvl " .. st.from .. "-" .. st.to)
+        local curInfo = learnedRanks[(st.name or ""):lower()]
+        local rankDisplay = curInfo and string.format("%d/%d", curInfo.cur, curInfo.max) or st.rank
 
         local row = CreateFrame("Frame", nil, talentDock, "BackdropTemplate")
         row:SetPoint("TOPLEFT", 10, y)
@@ -2616,8 +2652,13 @@ local function RefreshTalentDock()
         table.insert(talentDockRows, row)
 
         if isNow then
-            row:SetBackdropColor(0.22, 0.15, 0.04, 0.98)
-            row:SetBackdropBorderColor(1.0, 0.80, 0.15, 1)
+            if unspentPts > 0 then
+                row:SetBackdropColor(0.22, 0.15, 0.04, 0.98)
+                row:SetBackdropBorderColor(1.0, 0.80, 0.15, 1)
+            else
+                row:SetBackdropColor(0.06, 0.16, 0.10, 0.98)
+                row:SetBackdropBorderColor(0.20, 0.82, 0.45, 0.95)
+            end
         else
             row:SetBackdropColor(0.08, 0.07, 0.095, 0.92)
             row:SetBackdropBorderColor(0.24, 0.21, 0.28, 0.9)
@@ -2632,13 +2673,17 @@ local function RefreshTalentDock()
         if isNow then
             local hdr = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
             hdr:SetPoint("TOPLEFT", ic, "TOPRIGHT", 7, -2)
-            hdr:SetText("|cff2ee58a" .. string.format(NS.L("TALENT_DOCK_NEXT"), playerLevel) .. "|r")
+            if unspentPts > 0 then
+                hdr:SetText("|cffffd100" .. string.format(NS.L("TALENT_DOCK_PUT"), unspentPts) .. "|r")
+            else
+                hdr:SetText("|cff2ee58a" .. string.format(NS.L("TALENT_DOCK_SPENT"), math.min(60, playerLevel + 1)) .. "|r")
+            end
 
             local nm = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
             nm:SetPoint("TOPLEFT", hdr, "BOTTOMLEFT", 0, -2)
             nm:SetWidth(182)
             nm:SetJustifyH("LEFT")
-            nm:SetText("|cffffffff" .. st.name .. "|r |cffffc857(" .. st.rank .. ")|r")
+            nm:SetText("|cffffffff" .. st.name .. "|r |cffffc857(" .. rankDisplay .. ")|r")
         else
             local nm = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             nm:SetPoint("LEFT", ic, "RIGHT", 6, 0)
@@ -2648,7 +2693,7 @@ local function RefreshTalentDock()
 
             local rk = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             rk:SetPoint("RIGHT", -6, 0)
-            rk:SetText("|cffffc857" .. st.rank .. "|r")
+            rk:SetText("|cffffc857" .. rankDisplay .. "|r")
         end
 
         y = y - (isNow and 48 or 29)
@@ -2712,6 +2757,8 @@ function NS.InitTalentWindowDock()
     pcall(dockWatcher.RegisterEvent, dockWatcher, "PLAYER_LEVEL_UP")
     pcall(dockWatcher.RegisterEvent, dockWatcher, "CHARACTER_POINTS_CHANGED")
     pcall(dockWatcher.RegisterEvent, dockWatcher, "PLAYER_TALENT_UPDATE")
+    pcall(dockWatcher.RegisterEvent, dockWatcher, "TRAIT_CONFIG_UPDATED")
+    pcall(dockWatcher.RegisterEvent, dockWatcher, "ACTIVE_TALENT_GROUP_CHANGED")
     dockWatcher:SetScript("OnEvent", function(self, event, arg1)
         if event == "ADDON_LOADED" then
             if arg1 == "Blizzard_TalentUI" or arg1 == "Blizzard_ClassTalentUI" or arg1 == "Blizzard_PlayerSpells" then
