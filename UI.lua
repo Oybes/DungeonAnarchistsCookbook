@@ -1355,8 +1355,8 @@ local function RenderCrawlersTab(parent, width)
         dStats:SetWidth(width - 246)
         dStats:SetJustifyH("LEFT")
         dStats:SetText(string.format(
-            "Kills: |cff2ee58a%d|r  •  Deaths: |cffff5252%d|r  •  Streak: |cffffd100%d|r (Best: %d)\nQuests: |cff66e0ff%d|r  •  Boxes: |cffff66ff%d|r  •  Junk Gold: |cffffd700%s|r",
-            d.kills or 0, d.deaths or 0, d.streak or 0, d.bestStreak or 0, d.quests or 0, boxes, junkStr
+            "Kills: |cff2ee58a%d|r  •  Deaths: |cffff5252%d|r  •  Streak: |cffffd100%d|r (Best: %d)  •  PK Skulls: |cffff3333%d|r\nQuests: |cff66e0ff%d|r  •  Boxes: |cffff66ff%d|r  •  Junk Gold: |cffffd700%s|r",
+            d.kills or 0, d.deaths or 0, d.streak or 0, d.bestStreak or 0, d.pkSkulls or 0, d.quests or 0, boxes, junkStr
         ))
 
         local shareBtn = CreatePillButton(dosCard, NS.L("SHARE_DOSSIER"), 102, 22, function()
@@ -1452,6 +1452,9 @@ local function RenderCrawlersTab(parent, width)
         end
         if isMe then
             table.insert(tags, "|cff2ee58a" .. NS.L("CRAWLER_YOU") .. "|r")
+        end
+        if e.pk and e.pk > 0 then
+            table.insert(tags, string.format("|cffff3333[PK x%d]|r", e.pk))
         end
         local tagStr = (#tags > 0) and ("  " .. table.concat(tags, " ")) or ""
 
