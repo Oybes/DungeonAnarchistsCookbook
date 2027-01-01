@@ -193,6 +193,10 @@ NS.Locales = {
         FN_CAMPFIRE_BODY   = "In WoW: Forever, professions grant powerful permanent Campfire buffs when resting at a campfire! Check the Gear tab for your class's best Campfire professions and bonuses.",
         FN_SURVIVAL_TITLE  = "4. Safe Rooms, Rested XP & Cookbook Tips",
         FN_SURVIVAL_BODY   = "• Always log out inside an Inn or Capital City ('Safe Room') to build Rested XP (double kill XP!).\n• Right-click any Flow HUD spell icon to customize its keybind, or Ctrl+Scroll to resize.\n• Click the buff/drink bar under the Flow HUD out of combat for 1-click buffing & recovery.",
+        GEAR_MODE_TRAINERS = "Mordecai Trainers",
+        TRAINERS_HDR       = "MORDECAI'S PROFESSION TRAINER GUIDE",
+        TRAINERS_SUB       = "\"Listen up, Crawler — here's where to train Expert (150-225) & Artisan (225-300) for your faction!\"",
+        MORDECAI_TIP_CHAT  = "|cffff8c00Mordecai:|r %s %d reached! Next up is |cffffd100%s|r -> |cffffffff%s|r",
     },
 
     da = {
@@ -384,6 +388,10 @@ NS.Locales = {
         FN_CAMPFIRE_BODY   = "I WoW: Forever giver professions staerke Campfire-buffs naar du hviler ved et baal! Tjek Gear-fanen for din class' bedste Campfire-professions og bonusser.",
         FN_SURVIVAL_TITLE  = "4. Safe Rooms, Rested XP & Cookbook-Tips",
         FN_SURVIVAL_BODY   = "• Log altid ud i en Inn eller hovedstad ('Safe Room') for at optjene Rested XP (dobbelt kill-XP!).\n• Hoejreklik paa et Flow HUD spell-ikon for at saette keybind, eller Ctrl+Scroll for stoerrelse.\n• Klik paa buff/drikke-bjaelken under Flow HUD'en ude af combat for 1-kliks buffs & mad/vand.",
+        GEAR_MODE_TRAINERS = "Mordecai Trainers",
+        TRAINERS_HDR       = "MORDECAI'S PROFESSION TRAINER GUIDE",
+        TRAINERS_SUB       = "\"Hoer godt efter, Crawler — her traener du Expert (150-225) & Artisan (225-300) for din faction!\"",
+        MORDECAI_TIP_CHAT  = "|cffff8c00Mordecai:|r %s %d naaet! Naeste trin er |cffffd100%s|r -> |cffffffff%s|r",
     },
 }
 
