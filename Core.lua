@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.9.0"
+NS.Version = "1.10.0"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
@@ -476,6 +476,13 @@ SlashCmdList["DUNGEONANARCHISTSCOOKBOOK"] = function(msg)
         if NS.DB then
             NS.DB.activeTab = "crawlers"
             NS.DB.showFieldNotes = true
+        end
+        if NS.ShowMainFrame then NS.ShowMainFrame() elseif NS.ToggleMainFrame then NS.ToggleMainFrame() end
+        if NS.RefreshUI then NS.RefreshUI() end
+    elseif msg == "trainers" or msg == "mordecai" then
+        if NS.DB then
+            NS.DB.activeTab = "gear"
+            NS.DB.gearMode = "trainers"
         end
         if NS.ShowMainFrame then NS.ShowMainFrame() elseif NS.ToggleMainFrame then NS.ToggleMainFrame() end
         if NS.RefreshUI then NS.RefreshUI() end
