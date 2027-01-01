@@ -166,6 +166,10 @@ NS.Locales = {
         REPAIR_OFF         = "Auto-Repair: OFF",
         APPRAISAL_ON       = "Loot Appraisal: ON",
         APPRAISAL_OFF      = "Loot Appraisal: OFF",
+        AUTOQUEST_ON       = "Auto-Quest: ON",
+        AUTOQUEST_OFF      = "Auto-Quest: OFF",
+        AUTOQUEST_MSG_ON   = "Auto-Accept & Auto-Turn-In Quests: |cff2ee58aON|r (hold Shift at NPC to pause).",
+        AUTOQUEST_MSG_OFF  = "Auto-Accept & Auto-Turn-In Quests: |cffff5252OFF|r.",
         CHECK_COOKBOOK_CHAT = "Check your Cookbook:",
     },
 
@@ -331,6 +335,10 @@ NS.Locales = {
         REPAIR_OFF         = "Auto-Repair: FRA",
         APPRAISAL_ON       = "Loot Appraisal: TIL",
         APPRAISAL_OFF      = "Loot Appraisal: FRA",
+        AUTOQUEST_ON       = "Auto-Quest: TIL",
+        AUTOQUEST_OFF      = "Auto-Quest: FRA",
+        AUTOQUEST_MSG_ON   = "Auto-Accept & Auto-Turn-In Quests: |cff2ee58aTIL|r (hold Shift hos NPC for pause).",
+        AUTOQUEST_MSG_OFF  = "Auto-Accept & Auto-Turn-In Quests: |cffff5252FRA|r.",
         CHECK_COOKBOOK_CHAT = "Tjek din Cookbook:",
     },
 }
