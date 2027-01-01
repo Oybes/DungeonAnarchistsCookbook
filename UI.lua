@@ -1114,6 +1114,38 @@ local function RenderGearTab(parent, classToken, variant, width)
                 y = y - (card:GetHeight() + 5)
             end
         end
+
+        -- Weapon Skill Trainers (Weapon Masters)
+        if NS.WeaponMasters and NS.WeaponMasters[playerFaction] then
+            y = y - 10
+            local wmHdr = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+            wmHdr:SetPoint("TOPLEFT", 10, y)
+            wmHdr:SetText("|cffff8c00MORDECAI'S WEAPON MASTERS|r |cffaaaaaa(" .. playerFaction .. " — 10s per weapon skill)|r")
+            y = y - 20
+
+            for _, wm in ipairs(NS.WeaponMasters[playerFaction]) do
+                local card = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+                card:SetPoint("TOPLEFT", 8, y)
+                card:SetWidth(width - 18)
+                card:SetBackdrop(FLAT_BG)
+                card:SetBackdropColor(0.11, 0.08, 0.06, 0.95)
+                card:SetBackdropBorderColor(COL.ember[1] * 0.75, COL.ember[2] * 0.75, COL.ember[3] * 0.75, 0.9)
+
+                local tFS = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                tFS:SetPoint("TOPLEFT", 10, -8)
+                tFS:SetText("|cffffd100" .. wm.npc .. "|r  |cffaaaaaa— " .. wm.city .. "|r")
+
+                local wFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                wFS:SetPoint("TOPLEFT", tFS, "BOTTOMLEFT", 0, -4)
+                wFS:SetWidth(width - 38)
+                wFS:SetJustifyH("LEFT")
+                wFS:SetText("|cff66e0ffTeaches:|r |cffffffff" .. wm.weapons .. "|r")
+
+                local ch = 22 + tFS:GetStringHeight() + wFS:GetStringHeight()
+                card:SetHeight(math.max(44, ch))
+                y = y - (card:GetHeight() + 5)
+            end
+        end
         return math.abs(y) + 16
     elseif gearMode == "solo" then
         local playerFaction = (UnitFactionGroup and UnitFactionGroup("player")) or "Both"
