@@ -691,7 +691,8 @@ local function RenderMilestonesTab(parent, classData, width)
     end
 
     local shown = 0
-    for _, m in ipairs(classData.milestones) do
+    local msList = NS.DedupeMilestones and NS.DedupeMilestones(classData.milestones) or classData.milestones
+    for _, m in ipairs(msList) do
         local isPassed = (m.level > 0 and m.level < playerLevel)
         local isNow = (m.level > 0 and m.level == playerLevel)
         local isSoon = (m.level > playerLevel and m.level <= playerLevel + 2)
@@ -2177,8 +2178,8 @@ function NS.ShowAlertBanner(level, hits)
         end
     end
     alertText:SetText(table.concat(lines, "\n"))
-    local h = 104 + alertText:GetStringHeight()
-    alertFrame:SetHeight(math.max(126, h))
+    local h = 118 + alertText:GetStringHeight()
+    alertFrame:SetHeight(math.max(140, h))
     alertFrame:Show()
     NS.PlayAlertSound()
 end
@@ -2200,8 +2201,8 @@ function NS.ShowAchievementPopup(ach)
     alertTitle:SetText("|cffffd100NEW ACHIEVEMENT!|r  |cffff8c00" .. (ach.name or "") .. "|r")
     alertSub:SetText("System AI (" .. (ach.category or "Crawl") .. "):")
     alertText:SetText(string.format("\"%s\"\n\n|cffffd100REWARD:|r |cffffffff%s|r", ach.aiText or "", ach.reward or "Nothing."))
-    local h = 108 + alertText:GetStringHeight()
-    alertFrame:SetHeight(math.max(132, h))
+    local h = 122 + alertText:GetStringHeight()
+    alertFrame:SetHeight(math.max(144, h))
     alertFrame:Show()
     NS.PlayAlertSound()
 end
