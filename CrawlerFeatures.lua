@@ -11,6 +11,14 @@ local function IsSecret(v)
     return issecretvalue and issecretvalue(v)
 end
 
+local function SafeGetItemInfo(item)
+    if C_Item and C_Item.GetItemInfo then
+        return C_Item.GetItemInfo(item)
+    elseif GetItemInfo then
+        return GetItemInfo(item)
+    end
+end
+
 -- ============================================================
 -- 1. SYSTEM AI LOOT APPRAISAL (ITEM TOOLTIPS)
 -- ============================================================
@@ -169,7 +177,7 @@ local function AppendLootAppraisal(tooltip, itemLink)
     if not cfg then return end
 
     -- Only appraise equippable gear
-    local equipLoc = select(9, GetItemInfo(itemLink))
+    local equipLoc = select(9, SafeGetItemInfo(itemLink))
     if not equipLoc or equipLoc == "" or equipLoc == "INVTYPE_BAG" or equipLoc == "INVTYPE_QUIVER" then
         return
     end
@@ -297,7 +305,7 @@ local function HandleMerchantShow()
                         end
 
                         if quality == 0 and itemLink and not isLocked then
-                            local sellPrice = select(11, GetItemInfo(itemLink)) or 0
+                            local sellPrice = select(11, SafeGetItemInfo(itemLink)) or 0
                             if sellPrice > 0 then
                                 pcall(useItem, bag, slot)
                                 soldCount = soldCount + (stackCount or 1)
