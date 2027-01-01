@@ -513,18 +513,102 @@ function NS.ShowFloorBossPrep(force)
     prepFrame:Show()
 end
 
--- Event driver for Merchant + Dungeon/Raid Entry + Tooltip Hook
+-- ============================================================
+-- 4. AUTO-ACCEPT & AUTO-TURN-IN QUESTS (Opt-in, hold Shift to pause!)
+-- ============================================================
+local function ShouldAutoQuest()
+    if not NS.DB or NS.DB.autoQuest ~= true then return false end
+    if IsShiftKeyDown and IsShiftKeyDown() then return false end
+    return true
+end
+
+local function HandleGossipShow()
+    if not ShouldAutoQuest() then return end
+    if C_GossipInfo and C_GossipInfo.GetActiveQuests then
+        local okA, active = pcall(C_GossipInfo.GetActiveQuests)
+        if okA and type(active) == "table" then
+            for _, q in ipairs(active) do
+                if q.isComplete and q.questID then
+                    pcall(C_GossipInfo.SelectActiveQuest, q.questID)
+                    return
+                end
+            end
+        end
+        local okAv, avail = pcall(C_GossipInfo.GetAvailableQuests)
+        if okAv and type(avail) == "table" then
+            for _, q in ipairs(avail) do
+                if q.questID and not q.isTrivial then
+                    pcall(C_GossipInfo.SelectAvailableQuest, q.questID)
+                    return
+                end
+            end
+        end
+    end
+end
+
+local function HandleQuestGreeting()
+    if not ShouldAutoQuest() then return end
+    if GetNumActiveQuests and SelectActiveQuest then
+        for i = 1, GetNumActiveQuests() do
+            local _, isComplete = GetActiveTitle(i)
+            if isComplete then
+                pcall(SelectActiveQuest, i)
+                return
+            end
+        end
+    end
+    if GetNumAvailableQuests and SelectAvailableQuest then
+        for i = 1, GetNumAvailableQuests() do
+            local isTrivial = IsAvailableQuestTrivial and IsAvailableQuestTrivial(i)
+            if not isTrivial then
+                pcall(SelectAvailableQuest, i)
+                return
+            end
+        end
+    end
+end
+
+-- Event driver for Merchant + Dungeon/Raid Entry + Tooltip Hook + Auto-Quest
 local featFrame = CreateFrame("Frame")
 pcall(featFrame.RegisterEvent, featFrame, "PLAYER_LOGIN")
 pcall(featFrame.RegisterEvent, featFrame, "MERCHANT_SHOW")
 pcall(featFrame.RegisterEvent, featFrame, "PLAYER_ENTERING_WORLD")
 pcall(featFrame.RegisterEvent, featFrame, "ZONE_CHANGED_NEW_AREA")
+pcall(featFrame.RegisterEvent, featFrame, "GOSSIP_SHOW")
+pcall(featFrame.RegisterEvent, featFrame, "QUEST_GREETING")
+pcall(featFrame.RegisterEvent, featFrame, "QUEST_DETAIL")
+pcall(featFrame.RegisterEvent, featFrame, "QUEST_ACCEPT_CONFIRM")
+pcall(featFrame.RegisterEvent, featFrame, "QUEST_PROGRESS")
+pcall(featFrame.RegisterEvent, featFrame, "QUEST_COMPLETE")
 
 featFrame:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_LOGIN" then
         InitTooltipHook()
     elseif event == "MERCHANT_SHOW" then
         HandleMerchantShow()
+    elseif event == "GOSSIP_SHOW" then
+        HandleGossipShow()
+    elseif event == "QUEST_GREETING" then
+        HandleQuestGreeting()
+    elseif event == "QUEST_DETAIL" then
+        if ShouldAutoQuest() and AcceptQuest then
+            pcall(AcceptQuest)
+        end
+    elseif event == "QUEST_ACCEPT_CONFIRM" then
+        if ShouldAutoQuest() and ConfirmAcceptQuest then
+            pcall(ConfirmAcceptQuest)
+        end
+    elseif event == "QUEST_PROGRESS" then
+        if ShouldAutoQuest() and IsQuestCompletable and IsQuestCompletable() and CompleteQuest then
+            pcall(CompleteQuest)
+        end
+    elseif event == "QUEST_COMPLETE" then
+        if ShouldAutoQuest() and GetNumQuestChoices and GetQuestReward then
+            local numChoices = GetNumQuestChoices() or 0
+            if numChoices <= 1 then
+                pcall(GetQuestReward, 1)
+            end
+        end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
         if NS.DB and NS.DB.enablePrepChecklist == false then return end
         if IsInInstance then
