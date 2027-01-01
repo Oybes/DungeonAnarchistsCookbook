@@ -581,8 +581,9 @@ pcall(featFrame.RegisterEvent, featFrame, "QUEST_DETAIL")
 pcall(featFrame.RegisterEvent, featFrame, "QUEST_ACCEPT_CONFIRM")
 pcall(featFrame.RegisterEvent, featFrame, "QUEST_PROGRESS")
 pcall(featFrame.RegisterEvent, featFrame, "QUEST_COMPLETE")
+pcall(featFrame.RegisterEvent, featFrame, "CHAT_MSG_SKILL")
 
-featFrame:SetScript("OnEvent", function(self, event)
+featFrame:SetScript("OnEvent", function(self, event, ...)
     if event == "PLAYER_LOGIN" then
         InitTooltipHook()
     elseif event == "MERCHANT_SHOW" then
@@ -608,6 +609,18 @@ featFrame:SetScript("OnEvent", function(self, event)
             local numChoices = GetNumQuestChoices() or 0
             if numChoices <= 1 then
                 pcall(GetQuestReward, 1)
+            end
+        end
+    elseif event == "CHAT_MSG_SKILL" then
+        local msg = select(1, ...)
+        if type(msg) == "string" and NS.GetMordecaiTrainerTip then
+            local skillName, skillVal = msg:match("skill in (.-) has increased to (%d+)")
+            skillVal = tonumber(skillVal)
+            if skillName and skillVal then
+                local pName, tier, loc = NS.GetMordecaiTrainerTip(skillName, skillVal)
+                if pName and loc then
+                    NS.Print(string.format(NS.L("MORDECAI_TIP_CHAT"), pName, skillVal, tier, loc))
+                end
             end
         end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
