@@ -3,7 +3,7 @@ local ADDON_NAME, NS = ...
 NS.AddonName = "Dungeon Anarchist's Cookbook"
 NS.ShortName = "DAC"
 NS.Edition = "25th Edition"
-NS.Version = "1.8.1"
+NS.Version = "1.9.0"
 
 NS.ClassOrder = {
     "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST",
