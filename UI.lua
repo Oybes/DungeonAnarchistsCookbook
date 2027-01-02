@@ -1097,34 +1097,69 @@ local function RenderGearTab(parent, classToken, variant, width)
                 pTitle:SetPoint("TOPLEFT", 10, -8)
                 pTitle:SetText("|cffffc857" .. p.name .. "|r")
 
-                local expFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                expFS:SetPoint("TOPLEFT", pTitle, "BOTTOMLEFT", 0, -4)
+                local expWP = p.expertWP and p.expertWP[playerFaction]
+                local expBtn = CreateFrame("Button", nil, card)
+                expBtn:SetPoint("TOPLEFT", pTitle, "BOTTOMLEFT", 0, -4)
+                expBtn:SetWidth(width - 38)
+                local expFS = expBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                expFS:SetPoint("TOPLEFT", 0, 0)
                 expFS:SetWidth(width - 38)
                 expFS:SetJustifyH("LEFT")
-                expFS:SetText("|cff66e0ffExpert (150-225):|r |cffffffff" .. (p.expert[playerFaction] or "") .. "|r")
+                expFS:SetText("|cff66e0ff[Pin] Expert (150-225):|r |cffffffff" .. (p.expert[playerFaction] or "") .. "|r")
+                expBtn:SetHeight(math.max(14, expFS:GetStringHeight() + 2))
+                expBtn:SetScript("OnClick", function()
+                    if expWP and NS.SetMordecaiWaypoint then NS.SetMordecaiWaypoint(expWP) end
+                end)
+                expBtn:SetScript("OnEnter", function(self)
+                    if expWP then
+                        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                        GameTooltip:AddLine("Click to set Map Waypoint", 0.2, 0.95, 0.5)
+                        GameTooltip:AddLine(string.format("%s — %s (%d, %d)", expWP.npc, expWP.zone, expWP.x, expWP.y), 1, 0.85, 0.35)
+                        GameTooltip:Show()
+                    end
+                end)
+                expBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-                local artFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                artFS:SetPoint("TOPLEFT", expFS, "BOTTOMLEFT", 0, -3)
+                local artWP = p.artisanWP and p.artisanWP[playerFaction]
+                local artBtn = CreateFrame("Button", nil, card)
+                artBtn:SetPoint("TOPLEFT", expBtn, "BOTTOMLEFT", 0, -3)
+                artBtn:SetWidth(width - 38)
+                local artFS = artBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                artFS:SetPoint("TOPLEFT", 0, 0)
                 artFS:SetWidth(width - 38)
                 artFS:SetJustifyH("LEFT")
-                artFS:SetText("|cff2ee58aArtisan (225-300):|r |cffffffff" .. (p.artisan[playerFaction] or "") .. "|r")
+                artFS:SetText("|cff2ee58a[Pin] Artisan (225-300):|r |cffffffff" .. (p.artisan[playerFaction] or "") .. "|r")
+                artBtn:SetHeight(math.max(14, artFS:GetStringHeight() + 2))
+                artBtn:SetScript("OnClick", function()
+                    if artWP and NS.SetMordecaiWaypoint then NS.SetMordecaiWaypoint(artWP) end
+                end)
+                artBtn:SetScript("OnEnter", function(self)
+                    if artWP then
+                        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                        GameTooltip:AddLine("Click to set Map Waypoint", 0.2, 0.95, 0.5)
+                        GameTooltip:AddLine(string.format("%s — %s (%d, %d)", artWP.npc, artWP.zone, artWP.x, artWP.y), 1, 0.85, 0.35)
+                        GameTooltip:Show()
+                    end
+                end)
+                artBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-                local ch = 26 + pTitle:GetStringHeight() + expFS:GetStringHeight() + artFS:GetStringHeight()
-                card:SetHeight(math.max(58, ch))
+                local ch = 28 + pTitle:GetStringHeight() + expBtn:GetHeight() + artBtn:GetHeight()
+                card:SetHeight(math.max(60, ch))
                 y = y - (card:GetHeight() + 5)
             end
         end
 
-        -- Weapon Skill Trainers (Weapon Masters)
+        -- Weapon Skill Trainers (Weapon Masters — clickable for Map Waypoint!)
         if NS.WeaponMasters and NS.WeaponMasters[playerFaction] then
             y = y - 10
             local wmHdr = TrackWidget(parent:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
             wmHdr:SetPoint("TOPLEFT", 10, y)
-            wmHdr:SetText("|cffff8c00MORDECAI'S WEAPON MASTERS|r |cffaaaaaa(" .. playerFaction .. " — 10s per weapon skill)|r")
+            wmHdr:SetText("|cffff8c00MORDECAI'S WEAPON MASTERS|r |cffaaaaaa(" .. playerFaction .. " — Click to Pin Waypoint)|r")
             y = y - 20
 
             for _, wm in ipairs(NS.WeaponMasters[playerFaction]) do
-                local card = TrackWidget(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+                local wmWP = wm.wp
+                local card = TrackWidget(CreateFrame("Button", nil, parent, "BackdropTemplate"))
                 card:SetPoint("TOPLEFT", 8, y)
                 card:SetWidth(width - 18)
                 card:SetBackdrop(FLAT_BG)
@@ -1133,13 +1168,30 @@ local function RenderGearTab(parent, classToken, variant, width)
 
                 local tFS = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                 tFS:SetPoint("TOPLEFT", 10, -8)
-                tFS:SetText("|cffffd100" .. wm.npc .. "|r  |cffaaaaaa— " .. wm.city .. "|r")
+                tFS:SetText("|cff2ee58a[Pin]|r |cffffd100" .. wm.npc .. "|r  |cffaaaaaa— " .. wm.city .. "|r")
 
                 local wFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
                 wFS:SetPoint("TOPLEFT", tFS, "BOTTOMLEFT", 0, -4)
                 wFS:SetWidth(width - 38)
                 wFS:SetJustifyH("LEFT")
                 wFS:SetText("|cff66e0ffTeaches:|r |cffffffff" .. wm.weapons .. "|r")
+
+                card:SetScript("OnClick", function()
+                    if wmWP and NS.SetMordecaiWaypoint then NS.SetMordecaiWaypoint(wmWP) end
+                end)
+                card:SetScript("OnEnter", function(self)
+                    self:SetBackdropColor(0.18, 0.13, 0.08, 0.98)
+                    if wmWP then
+                        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                        GameTooltip:AddLine("Click to set Map Waypoint", 0.2, 0.95, 0.5)
+                        GameTooltip:AddLine(string.format("%s — %s (%d, %d)", wmWP.npc, wmWP.zone, wmWP.x, wmWP.y), 1, 0.85, 0.35)
+                        GameTooltip:Show()
+                    end
+                end)
+                card:SetScript("OnLeave", function(self)
+                    self:SetBackdropColor(0.11, 0.08, 0.06, 0.95)
+                    GameTooltip:Hide()
+                end)
 
                 local ch = 22 + tFS:GetStringHeight() + wFS:GetStringHeight()
                 card:SetHeight(math.max(44, ch))
