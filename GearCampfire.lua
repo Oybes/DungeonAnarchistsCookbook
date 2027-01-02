@@ -627,6 +627,92 @@ NS.OpenWorldGear = {
 }
 
 -- ============================================================
+-- MORDECAI'S WAYPOINT HELPER (Native WoW Map Pin + TomTom fallback!)
+-- ============================================================
+local zoneMapIdCache = {}
+
+local function ResolveZoneMapID(zoneName, fallbackId)
+    if not zoneName or not C_Map or not C_Map.GetMapInfo then return fallbackId end
+    if zoneMapIdCache[zoneName] then return zoneMapIdCache[zoneName] end
+
+    local zLow = zoneName:lower()
+    if fallbackId then
+        local ok, info = pcall(C_Map.GetMapInfo, fallbackId)
+        if ok and info and info.name and info.name:lower():find(zLow, 1, true) then
+            zoneMapIdCache[zoneName] = fallbackId
+            return fallbackId
+        end
+    end
+
+    -- Scan Azeroth map tree dynamically so it works on both Classic & modern map IDs
+    if C_Map.GetMapChildrenInfo then
+        for _, rootId in ipairs({ 947, 1414, 1415, 12, 13 }) do
+            local okC, children = pcall(C_Map.GetMapChildrenInfo, rootId, nil, true)
+            if okC and type(children) == "table" then
+                for _, ch in ipairs(children) do
+                    if ch and ch.name and ch.mapID and ch.name:lower():find(zLow, 1, true) then
+                        zoneMapIdCache[zoneName] = ch.mapID
+                        return ch.mapID
+                    end
+                end
+            end
+        end
+    end
+
+    return fallbackId
+end
+
+function NS.SetMordecaiWaypoint(wp)
+    if not wp or not wp.zone or not wp.x or not wp.y then
+        NS.Print("|cffff5252Mordecai:|r No waypoint coordinates available for this trainer.")
+        return false
+    end
+
+    local mapID = ResolveZoneMapID(wp.zone, wp.mapID)
+    local setNative = false
+    local setTomTom = false
+
+    if mapID and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+        local ok = pcall(function()
+            if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(mapID) then
+                return
+            end
+            local pt = UiMapPoint.CreateFromCoordinates(mapID, wp.x / 100, wp.y / 100)
+            C_Map.SetUserWaypoint(pt)
+            if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+                C_SuperTrack.SetSuperTrackedUserWaypoint(true)
+            end
+            setNative = true
+        end)
+        if not ok then setNative = false end
+    end
+
+    if mapID and TomTom and TomTom.AddWaypoint then
+        local okT = pcall(TomTom.AddWaypoint, TomTom, mapID, wp.x / 100, wp.y / 100, {
+            title = (wp.npc or "Trainer") .. " (" .. wp.zone .. ")",
+            persistent = false,
+            minimap = true,
+            world = true,
+        })
+        if okT then setTomTom = true end
+    end
+
+    if setNative or setTomTom then
+        local tag = setTomTom and "Map Pin + TomTom" or "Map Pin"
+        NS.Print(string.format("|cffff8c00Mordecai:|r %s set -> |cffffd100%s|r in |cffffffff%s (%.0f, %.0f)|r!",
+            tag, wp.npc or "Trainer", wp.zone, wp.x, wp.y))
+        if PlaySound and SOUNDKIT and SOUNDKIT.UI_MAP_WAYPOINT_CLICK_TO_PLACE then
+            pcall(PlaySound, SOUNDKIT.UI_MAP_WAYPOINT_CLICK_TO_PLACE, "Master")
+        end
+        return true
+    else
+        NS.Print(string.format("|cffffb74dMordecai:|r Could not place automatic pin on |cffffffff%s|r — head manually to |cffffd100%s (%s, %.0f, %.0f)|r!",
+            wp.zone, wp.npc or "Trainer", wp.zone, wp.x, wp.y))
+        return false
+    end
+end
+
+-- ============================================================
 -- MORDECAI'S PROFESSION TRAINER GUIDE (All 12 Professions, Alliance & Horde)
 -- Covers Expert (150-225) & Artisan (225-300) Trainers, Books & Quests!
 -- ============================================================
@@ -638,9 +724,17 @@ NS.ProfessionTrainers = {
             Alliance = "Ainethil — Darnassus (Craftsmen's Terrace, 55, 24) [Lvl 20+, Skill 125+]",
             Horde    = "Doctor Herbert Halsey — Undercity (Apothecarium, 47, 73) [Lvl 20+, Skill 125+]",
         },
+        expertWP = {
+            Alliance = { npc = "Ainethil (Expert Alchemy)", zone = "Darnassus", mapID = 1457, x = 55, y = 24 },
+            Horde    = { npc = "Doctor Herbert Halsey (Expert Alchemy)", zone = "Undercity", mapID = 1458, x = 47, y = 73 },
+        },
         artisan = {
             Alliance = "Kylanna Windwhisper — Feathermoon Stronghold, Feralas (32, 43) [Lvl 35+, Skill 200+]",
             Horde    = "Rogvar — Stonard, Swamp of Sorrows (48, 55) [Lvl 35+, Skill 200+]",
+        },
+        artisanWP = {
+            Alliance = { npc = "Kylanna Windwhisper (Artisan Alchemy)", zone = "Feralas", mapID = 1444, x = 32, y = 43 },
+            Horde    = { npc = "Rogvar (Artisan Alchemy)", zone = "Swamp of Sorrows", mapID = 1435, x = 48, y = 55 },
         },
     },
     {
@@ -650,9 +744,17 @@ NS.ProfessionTrainers = {
             Alliance = "Bengus Deepforge — Ironforge (The Great Forge, 52, 41) [Lvl 20+, Skill 125+]",
             Horde    = "Saru Steelfury — Orgrimmar (Valley of Honor, 82, 23) [Lvl 20+, Skill 125+]",
         },
+        expertWP = {
+            Alliance = { npc = "Bengus Deepforge (Expert BS)", zone = "Ironforge", mapID = 1455, x = 52, y = 41 },
+            Horde    = { npc = "Saru Steelfury (Expert BS)", zone = "Orgrimmar", mapID = 1454, x = 82, y = 23 },
+        },
         artisan = {
             Alliance = "Brikk Keencraft — Booty Bay, Stranglethorn Vale (29, 75) [Lvl 35+, Skill 200+]",
             Horde    = "Brikk Keencraft — Booty Bay, Stranglethorn Vale (29, 75) [Lvl 35+, Skill 200+]",
+        },
+        artisanWP = {
+            Alliance = { npc = "Brikk Keencraft (Artisan BS)", zone = "Stranglethorn Vale", mapID = 1434, x = 29, y = 75 },
+            Horde    = { npc = "Brikk Keencraft (Artisan BS)", zone = "Stranglethorn Vale", mapID = 1434, x = 29, y = 75 },
         },
     },
     {
@@ -662,9 +764,17 @@ NS.ProfessionTrainers = {
             Alliance = "Kitta Firewind — Tower of Azora, Elwynn Forest (64, 70) [Lvl 20+, Skill 125+]",
             Horde    = "Hgarth — Sun Rock Retreat, Stonetalon Mountains (49, 57) [Lvl 20+, Skill 125+]",
         },
+        expertWP = {
+            Alliance = { npc = "Kitta Firewind (Expert Enchanting)", zone = "Elwynn Forest", mapID = 1429, x = 64, y = 70 },
+            Horde    = { npc = "Hgarth (Expert Enchanting)", zone = "Stonetalon Mountains", mapID = 1442, x = 49, y = 57 },
+        },
         artisan = {
-            Alliance = "Annora — Inside Uldaman Dungeon, Badlands (near the scorpids!) [Lvl 35+, Skill 200+]",
-            Horde    = "Annora — Inside Uldaman Dungeon, Badlands (near the scorpids!) [Lvl 35+, Skill 200+]",
+            Alliance = "Annora — Inside Uldaman Dungeon, Badlands (42, 13 entrance!) [Lvl 35+, Skill 200+]",
+            Horde    = "Annora — Inside Uldaman Dungeon, Badlands (42, 13 entrance!) [Lvl 35+, Skill 200+]",
+        },
+        artisanWP = {
+            Alliance = { npc = "Uldaman Entrance -> Annora", zone = "Badlands", mapID = 1418, x = 42, y = 13 },
+            Horde    = { npc = "Uldaman Entrance -> Annora", zone = "Badlands", mapID = 1418, x = 42, y = 13 },
         },
     },
     {
@@ -674,9 +784,17 @@ NS.ProfessionTrainers = {
             Alliance = "Springspindle Fizzlegear — Ironforge (Tinker Town, 68, 44) [Lvl 20+, Skill 125+]",
             Horde    = "Roxxik — Orgrimmar (Valley of Honor, 76, 25) [Lvl 20+, Skill 125+]",
         },
+        expertWP = {
+            Alliance = { npc = "Springspindle Fizzlegear (Expert Eng)", zone = "Ironforge", mapID = 1455, x = 68, y = 44 },
+            Horde    = { npc = "Roxxik (Expert Eng)", zone = "Orgrimmar", mapID = 1454, x = 76, y = 25 },
+        },
         artisan = {
             Alliance = "Buzzek Bracketswing — Gadgetzan, Tanaris (52, 27) [Lvl 35+, Skill 200+]",
             Horde    = "Buzzek Bracketswing — Gadgetzan, Tanaris (52, 27) [Lvl 35+, Skill 200+]",
+        },
+        artisanWP = {
+            Alliance = { npc = "Buzzek Bracketswing (Artisan Eng)", zone = "Tanaris", mapID = 1446, x = 52, y = 27 },
+            Horde    = { npc = "Buzzek Bracketswing (Artisan Eng)", zone = "Tanaris", mapID = 1446, x = 52, y = 27 },
         },
     },
     {
@@ -686,9 +804,17 @@ NS.ProfessionTrainers = {
             Alliance = "Any Capital Trainer — Stormwind (Tannysa, 45, 78) / Ironforge / Darnassus [Skill 125+]",
             Horde    = "Any Capital Trainer — Orgrimmar (Jandi, 55, 39) / Undercity / Thunder Bluff [Skill 125+]",
         },
+        expertWP = {
+            Alliance = { npc = "Tannysa (Herbalism)", zone = "Stormwind", mapID = 1453, x = 45, y = 78 },
+            Horde    = { npc = "Jandi (Herbalism)", zone = "Orgrimmar", mapID = 1454, x = 55, y = 39 },
+        },
         artisan = {
             Alliance = "Any Capital Trainer — Stormwind (Tannysa, 45, 78) / Ironforge / Darnassus [Skill 200+]",
             Horde    = "Any Capital Trainer — Orgrimmar (Jandi, 55, 39) / Undercity / Thunder Bluff [Skill 200+]",
+        },
+        artisanWP = {
+            Alliance = { npc = "Tannysa (Herbalism)", zone = "Stormwind", mapID = 1453, x = 45, y = 78 },
+            Horde    = { npc = "Jandi (Herbalism)", zone = "Orgrimmar", mapID = 1454, x = 55, y = 39 },
         },
     },
     {
@@ -698,9 +824,17 @@ NS.ProfessionTrainers = {
             Alliance = "Telonis — Darnassus (Craftsmen's Terrace, 64, 21) [Lvl 20+, Skill 125+]",
             Horde    = "Una — Thunder Bluff (Middle Rise, 41, 42) [Lvl 20+, Skill 125+]",
         },
+        expertWP = {
+            Alliance = { npc = "Telonis (Expert LW)", zone = "Darnassus", mapID = 1457, x = 64, y = 21 },
+            Horde    = { npc = "Una (Expert LW)", zone = "Thunder Bluff", mapID = 1456, x = 41, y = 42 },
+        },
         artisan = {
             Alliance = "Drakk Stonehand — Aerie Peak, The Hinterlands (13, 43) [Lvl 35+, Skill 200+]",
             Horde    = "Hahrana Ironhide — Camp Mojache, Feralas (74, 43) [Lvl 35+, Skill 200+]",
+        },
+        artisanWP = {
+            Alliance = { npc = "Drakk Stonehand (Artisan LW)", zone = "The Hinterlands", mapID = 1425, x = 13, y = 43 },
+            Horde    = { npc = "Hahrana Ironhide (Artisan LW)", zone = "Feralas", mapID = 1444, x = 74, y = 43 },
         },
     },
     {
@@ -710,9 +844,17 @@ NS.ProfessionTrainers = {
             Alliance = "Any Capital Trainer — Ironforge (Geofram Bouldertoe, 50, 26) / Stormwind [Skill 125+]",
             Horde    = "Any Capital Trainer — Orgrimmar (Makaru, 73, 27) / Undercity / Thunder Bluff [Skill 125+]",
         },
+        expertWP = {
+            Alliance = { npc = "Geofram Bouldertoe (Mining)", zone = "Ironforge", mapID = 1455, x = 50, y = 26 },
+            Horde    = { npc = "Makaru (Mining)", zone = "Orgrimmar", mapID = 1454, x = 73, y = 27 },
+        },
         artisan = {
             Alliance = "Any Capital Trainer — Ironforge (Geofram Bouldertoe, 50, 26) / Stormwind [Skill 200+]",
             Horde    = "Any Capital Trainer — Orgrimmar (Makaru, 73, 27) / Undercity / Thunder Bluff [Skill 200+]",
+        },
+        artisanWP = {
+            Alliance = { npc = "Geofram Bouldertoe (Mining)", zone = "Ironforge", mapID = 1455, x = 50, y = 26 },
+            Horde    = { npc = "Makaru (Mining)", zone = "Orgrimmar", mapID = 1454, x = 73, y = 27 },
         },
     },
     {
@@ -722,9 +864,17 @@ NS.ProfessionTrainers = {
             Alliance = "Any Capital Trainer — Stormwind (Maris Granger, 72, 62) / Ironforge / Darnassus [Skill 125+]",
             Horde    = "Any Capital Trainer — Orgrimmar (Thuwd, 63, 45) / Undercity / Thunder Bluff [Skill 125+]",
         },
+        expertWP = {
+            Alliance = { npc = "Maris Granger (Skinning)", zone = "Stormwind", mapID = 1453, x = 72, y = 62 },
+            Horde    = { npc = "Thuwd (Skinning)", zone = "Orgrimmar", mapID = 1454, x = 63, y = 45 },
+        },
         artisan = {
             Alliance = "Any Capital Trainer — Stormwind (Maris Granger, 72, 62) / Ironforge / Darnassus [Skill 200+]",
             Horde    = "Any Capital Trainer — Orgrimmar (Thuwd, 63, 45) / Undercity / Thunder Bluff [Skill 200+]",
+        },
+        artisanWP = {
+            Alliance = { npc = "Maris Granger (Skinning)", zone = "Stormwind", mapID = 1453, x = 72, y = 62 },
+            Horde    = { npc = "Thuwd (Skinning)", zone = "Orgrimmar", mapID = 1454, x = 63, y = 45 },
         },
     },
     {
@@ -734,9 +884,17 @@ NS.ProfessionTrainers = {
             Alliance = "Georgio Bolero — Stormwind (Mage Quarter, 43, 73) [Lvl 20+, Skill 125+]",
             Horde    = "Josef Gregorian — Undercity (Magic Quarter, 70, 30) [Lvl 20+, Skill 125+]",
         },
+        expertWP = {
+            Alliance = { npc = "Georgio Bolero (Expert Tailoring)", zone = "Stormwind", mapID = 1453, x = 43, y = 73 },
+            Horde    = { npc = "Josef Gregorian (Expert Tailoring)", zone = "Undercity", mapID = 1458, x = 70, y = 30 },
+        },
         artisan = {
             Alliance = "Timothy Worthington — Theramore Isle, Dustwallow Marsh (66, 51) [Lvl 35+, Skill 200+]",
             Horde    = "Daryl Stack — Tarren Mill, Hillsbrad Foothills (63, 20) [Lvl 35+, Skill 200+]",
+        },
+        artisanWP = {
+            Alliance = { npc = "Timothy Worthington (Artisan Tailoring)", zone = "Dustwallow Marsh", mapID = 1445, x = 66, y = 51 },
+            Horde    = { npc = "Daryl Stack (Artisan Tailoring)", zone = "Hillsbrad Foothills", mapID = 1424, x = 63, y = 20 },
         },
     },
     {
@@ -746,9 +904,17 @@ NS.ProfessionTrainers = {
             Alliance = "Book (Expert Cookbook): Shandrina — Silverwind Refuge, Ashenvale (49, 67) [Skill 125+]",
             Horde    = "Book (Expert Cookbook): Wulan — Shadowprey Village, Desolace (26, 69) [Skill 125+]",
         },
+        expertWP = {
+            Alliance = { npc = "Shandrina (Expert Cookbook)", zone = "Ashenvale", mapID = 1440, x = 49, y = 67 },
+            Horde    = { npc = "Wulan (Expert Cookbook)", zone = "Desolace", mapID = 1443, x = 26, y = 69 },
+        },
         artisan = {
             Alliance = "Quest (Clamlette Surprise): Dirge Quikcleave — Gadgetzan, Tanaris (52, 28) [Lvl 35+, Skill 225]",
             Horde    = "Quest (Clamlette Surprise): Dirge Quikcleave — Gadgetzan, Tanaris (52, 28) [Lvl 35+, Skill 225]",
+        },
+        artisanWP = {
+            Alliance = { npc = "Dirge Quikcleave (Artisan Cooking)", zone = "Tanaris", mapID = 1446, x = 52, y = 28 },
+            Horde    = { npc = "Dirge Quikcleave (Artisan Cooking)", zone = "Tanaris", mapID = 1446, x = 52, y = 28 },
         },
     },
     {
@@ -758,9 +924,17 @@ NS.ProfessionTrainers = {
             Alliance = "Book (Under Wraps): Deneb Walker — Stromgarde Keep, Arathi Highlands (27, 58) [Skill 125+]",
             Horde    = "Book (Under Wraps): Balai Lok'Wein — Brackenwall Village, Dustwallow Marsh (36, 30) [Skill 125+]",
         },
+        expertWP = {
+            Alliance = { npc = "Deneb Walker (Expert First Aid)", zone = "Arathi Highlands", mapID = 1417, x = 27, y = 58 },
+            Horde    = { npc = "Balai Lok'Wein (Expert First Aid)", zone = "Dustwallow Marsh", mapID = 1445, x = 36, y = 30 },
+        },
         artisan = {
             Alliance = "Quest (Triage): Doctor Gustaf VanHowzen — Theramore Isle, Dustwallow Marsh (67, 48) [Lvl 35+, Skill 225]",
             Horde    = "Quest (Triage): Doctor Gregory Victor — Hammerfall, Arathi Highlands (73, 36) [Lvl 35+, Skill 225]",
+        },
+        artisanWP = {
+            Alliance = { npc = "Dr. Gustaf VanHowzen (Artisan First Aid)", zone = "Dustwallow Marsh", mapID = 1445, x = 67, y = 48 },
+            Horde    = { npc = "Dr. Gregory Victor (Artisan First Aid)", zone = "Arathi Highlands", mapID = 1417, x = 73, y = 36 },
         },
     },
     {
@@ -770,9 +944,17 @@ NS.ProfessionTrainers = {
             Alliance = "Book (The Bass and You): Old Man Heming — Booty Bay, Stranglethorn Vale (27, 77) [Skill 125+]",
             Horde    = "Book (The Bass and You): Old Man Heming — Booty Bay, Stranglethorn Vale (27, 77) [Skill 125+]",
         },
+        expertWP = {
+            Alliance = { npc = "Old Man Heming (Expert Fishing)", zone = "Stranglethorn Vale", mapID = 1434, x = 27, y = 77 },
+            Horde    = { npc = "Old Man Heming (Expert Fishing)", zone = "Stranglethorn Vale", mapID = 1434, x = 27, y = 77 },
+        },
         artisan = {
             Alliance = "Quest (Nat Pagle, Angler Extreme): Nat Pagle — Dustwallow Marsh (58, 60) [Lvl 35+, Skill 225]",
             Horde    = "Quest (Nat Pagle, Angler Extreme): Nat Pagle — Dustwallow Marsh (58, 60) [Lvl 35+, Skill 225]",
+        },
+        artisanWP = {
+            Alliance = { npc = "Nat Pagle (Artisan Fishing)", zone = "Dustwallow Marsh", mapID = 1445, x = 58, y = 60 },
+            Horde    = { npc = "Nat Pagle (Artisan Fishing)", zone = "Dustwallow Marsh", mapID = 1445, x = 58, y = 60 },
         },
     },
 }
@@ -800,15 +982,15 @@ end
 -- ============================================================
 NS.WeaponMasters = {
     Alliance = {
-        { npc = "Woo Ping",          city = "Stormwind (Trade District, 57, 57)",    weapons = "Crossbows, Daggers, Polearms, Staves, 1H Swords, 2H Swords" },
-        { npc = "Buliwyf Stonehand", city = "Ironforge (Military Ward, 61, 89)",     weapons = "Fist Weapons, Guns, 1H Axes, 2H Axes, 1H Maces, 2H Maces" },
-        { npc = "Bixi Wobblebonk",   city = "Ironforge (Military Ward, 61, 89)",     weapons = "Crossbows, Daggers, Thrown" },
-        { npc = "Ilyenia Moonfire",  city = "Darnassus (Warrior's Terrace, 57, 46)", weapons = "Bows, Daggers, Fist Weapons, Staves, Thrown" },
+        { npc = "Woo Ping",          city = "Stormwind (Trade District, 57, 57)",    weapons = "Crossbows, Daggers, Polearms, Staves, 1H Swords, 2H Swords", wp = { npc = "Woo Ping (Weapon Master)", zone = "Stormwind", mapID = 1453, x = 57, y = 57 } },
+        { npc = "Buliwyf Stonehand", city = "Ironforge (Military Ward, 61, 89)",     weapons = "Fist Weapons, Guns, 1H Axes, 2H Axes, 1H Maces, 2H Maces",   wp = { npc = "Buliwyf Stonehand (Weapon Master)", zone = "Ironforge", mapID = 1455, x = 61, y = 89 } },
+        { npc = "Bixi Wobblebonk",   city = "Ironforge (Military Ward, 61, 89)",     weapons = "Crossbows, Daggers, Thrown",                                  wp = { npc = "Bixi Wobblebonk (Weapon Master)", zone = "Ironforge", mapID = 1455, x = 61, y = 89 } },
+        { npc = "Ilyenia Moonfire",  city = "Darnassus (Warrior's Terrace, 57, 46)", weapons = "Bows, Daggers, Fist Weapons, Staves, Thrown",                 wp = { npc = "Ilyenia Moonfire (Weapon Master)", zone = "Darnassus", mapID = 1457, x = 57, y = 46 } },
     },
     Horde = {
-        { npc = "Hanashi",           city = "Orgrimmar (Valley of Honor, 81, 19)",   weapons = "Bows, 1H Axes, 2H Axes, Staves, Thrown" },
-        { npc = "Sayoc",             city = "Orgrimmar (Valley of Honor, 81, 19)",   weapons = "Bows, Daggers, Fist Weapons, 1H Axes, 2H Axes, Thrown" },
-        { npc = "Ansekhwa",          city = "Thunder Bluff (Hunter Rise, 41, 62)",   weapons = "Guns, 1H Maces, 2H Maces, Staves" },
-        { npc = "Archibald",         city = "Undercity (War Quarter, 57, 32)",       weapons = "Crossbows, Daggers, Polearms, 1H Swords, 2H Swords" },
+        { npc = "Hanashi",           city = "Orgrimmar (Valley of Honor, 81, 19)",   weapons = "Bows, 1H Axes, 2H Axes, Staves, Thrown",                      wp = { npc = "Hanashi (Weapon Master)", zone = "Orgrimmar", mapID = 1454, x = 81, y = 19 } },
+        { npc = "Sayoc",             city = "Orgrimmar (Valley of Honor, 81, 19)",   weapons = "Bows, Daggers, Fist Weapons, 1H Axes, 2H Axes, Thrown",       wp = { npc = "Sayoc (Weapon Master)", zone = "Orgrimmar", mapID = 1454, x = 81, y = 19 } },
+        { npc = "Ansekhwa",          city = "Thunder Bluff (Hunter Rise, 41, 62)",   weapons = "Guns, 1H Maces, 2H Maces, Staves",                            wp = { npc = "Ansekhwa (Weapon Master)", zone = "Thunder Bluff", mapID = 1456, x = 41, y = 62 } },
+        { npc = "Archibald",         city = "Undercity (War Quarter, 57, 32)",       weapons = "Crossbows, Daggers, Polearms, 1H Swords, 2H Swords",          wp = { npc = "Archibald (Weapon Master)", zone = "Undercity", mapID = 1458, x = 57, y = 32 } },
     },
 }
