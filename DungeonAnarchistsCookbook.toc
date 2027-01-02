@@ -2,7 +2,7 @@
 ## Title: |cffff8c00Dungeon Anarchist's Cookbook|r
 ## Notes: |cffd4a24c25th Edition|r — WoW: Forever Crawler Field Guide. Get your unique Crawler # (+ pet companions), live rotation flow HUD, clickable self-buffs, talent advisor, solo/dungeon chase gear & 74 DCC System AI Achievements.
 ## Author: Crawler Edition
-## Version: 1.10.2
+## Version: 1.11.0
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## X-Category: Combat
 ## X-License: MIT
