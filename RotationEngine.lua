@@ -666,6 +666,21 @@ function NS.EvaluateRotationFlow(variant, secIdx)
     for _, e in ipairs(deferred) do table.insert(result.queue, e) end
     for _, e in ipairs(lowResource) do table.insert(result.queue, e) end
 
+    -- Auto-fallback if the selected section has 0 learned spells (e.g. Level 1-19 Feral Druid on Cat Form -> Bear/Caster!)
+    if #result.queue == 0 and #variant.rotations > 1 and not variant._dacEvaluatingFallback then
+        variant._dacEvaluatingFallback = true
+        for altIdx = 1, #variant.rotations do
+            if altIdx ~= secIdx then
+                local alt = NS.EvaluateRotationFlow(variant, altIdx)
+                if alt and alt.queue and #alt.queue > 0 then
+                    variant._dacEvaluatingFallback = nil
+                    return alt
+                end
+            end
+        end
+        variant._dacEvaluatingFallback = nil
+    end
+
     return result
 end
 
@@ -974,6 +989,8 @@ function NS.GetShortSectionLabel(title, idx, total)
         return "Cat"
     elseif low:find("bear") then
         return "Bear"
+    elseif low:find("caster") then
+        return "Cast"
     elseif low:find("tank") then
         return "Tank"
     elseif low:find("group") or low:find("heal") then
