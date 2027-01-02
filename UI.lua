@@ -1777,6 +1777,13 @@ local function RefreshHUD()
 
     -- Evaluate live rotation flow + reminders
     local flow = NS.EvaluateRotationFlow and NS.EvaluateRotationFlow(variant, secIdx) or { queue = {}, missingUnlocked = {} }
+    local activeTitle = (flow and flow.sectionTitle) or sec.title or variant.name
+    hudFrame.titleFS:SetText(string.format("|cffffc857%s|r", activeTitle))
+    if hudSecBtn then
+        local shortLbl = NS.GetShortSectionLabel and NS.GetShortSectionLabel(activeTitle, secIdx, #variant.rotations) or ">"
+        hudSecBtn.label:SetText(shortLbl)
+        SetPillActive(hudSecBtn, shortLbl == "AoE", 0.88, 0.34, 0.14)
+    end
     local missing = flow.missingUnlocked or {}
     local unspentPts = NS.GetUnspentTalentPoints and NS.GetUnspentTalentPoints() or 0
     local buffReminders = NS.GetMissingClassReminders and NS.GetMissingClassReminders() or {}
