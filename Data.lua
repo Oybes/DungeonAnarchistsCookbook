@@ -184,6 +184,7 @@ NS.Data = {
                             loop = {
                                 { spell = "Rake", id = 1822, hint = "Keep active", desc = "Skip this if your target dies wtihin the next 6 seconds" },
                                 { spell = "Shred", id = 5221, hint = "Behind", desc = "You need to be behind the target to be able to use this." },
+                                { spell = "Claw", id = 1082, hint = "In front", desc = "Main combo-point builder when soloing in front of the target." },
                                 { spell = "Rip", id = 1079, hint = "Check HP", desc = "Only use this if the target lives for more than 6 seconds, try to use this at 4-5 combo points" },
                             },
                         },
@@ -200,21 +201,38 @@ NS.Data = {
                         {
                             title = "Bear Form - Single Target",
                             opener = {
+                                { spell = "Bear Form", id = 5487, hint = "", desc = "Shift into Bear Form (unlocked at Level 10)." },
                                 { spell = "Faerie Fire", id = 770, hint = "", desc = "" },
+                                { spell = "Demoralizing Roar", id = 99, hint = "Keep active", desc = "Reduces enemy melee attack power." },
                             },
                             loop = {
                                 { spell = "Primal Bite", id = 407995, hint = "", desc = "" },
                                 { spell = "Lacerate", id = 414644, hint = "", desc = "" },
                                 { spell = "Maul", id = 6807, hint = "", desc = "" },
+                                { spell = "Swipe", id = 779, hint = "Excess Rage", desc = "" },
                             },
                         },
                         {
                             title = "Bear Form - Multi Target",
                             opener = {
+                                { spell = "Bear Form", id = 5487, hint = "", desc = "Shift into Bear Form (unlocked at Level 10)." },
+                                { spell = "Demoralizing Roar", id = 99, hint = "Keep active", desc = "" },
                             },
                             loop = {
                                 { spell = "Lacerate", id = 1235827, hint = "Multi DoT", desc = "" },
                                 { spell = "Swipe", id = 779, hint = "", desc = "Simple AoE rotation just spam this one" },
+                                { spell = "Maul", id = 6807, hint = "", desc = "" },
+                            },
+                        },
+                        {
+                            title = "Caster Form (Lvl 1-9)",
+                            opener = {
+                                { spell = "Wrath", id = 5176, hint = "Pull", desc = "Pull from range until you unlock Bear Form at Level 10." },
+                                { spell = "Moonfire", id = 8921, hint = "Keep active", desc = "Apply once per mob." },
+                            },
+                            loop = {
+                                { spell = "Wrath", id = 5176, hint = "", desc = "" },
+                                { spell = "Attack", id = 88163, hint = "Preserve Mana", desc = "Finish off low-HP mobs with melee + Thorns." },
                             },
                         },
                     },
